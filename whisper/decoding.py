@@ -513,6 +513,9 @@ class DecodingTask:
 
     def __init__(self, model: "Whisper", options: DecodingOptions):
         self.model = model
+        model.cast_weights_for_inference(
+            torch.float16 if options.fp16 else torch.float32
+        )
 
         language = options.language or "en"
         tokenizer = get_tokenizer(
