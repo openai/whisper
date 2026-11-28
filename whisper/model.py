@@ -302,6 +302,34 @@ class Whisper(nn.Module):
     ) -> Dict[str, torch.Tensor]:
         return self.decoder(tokens, self.encoder(mel))
 
+    @torch.no_grad()
+    def cast_weights_for_inference(self, dtype: torch.dtype) -> None:
+        """
+        Store the Linear/Conv1d/Embedding weights in the dtype used for decoding, so
+        that they are not re-cast on every forward pass. Weights are only cast to fp16
+        when that is lossless (e.g. the released checkpoints, which are stored in
+        fp16), so the weight values never change. LayerNorm always stays in fp32.
+        """
+        modules = [
+            m for m in self.modules() if isinstance(m, (Linear, Conv1d, nn.Embedding))
+        ]
+        params = [p for m in modules for p in m.parameters(recurse=False)]
+        if all(p.dtype == dtype for p in params):
+            return
+
+        if dtype == torch.float16:
+            # skip the (full-weight) losslessness check if it already failed for
+            # these exact weights; parameter versions change on any in-place update
+            versions = tuple(p._version for p in params)
+            if getattr(self, "_lossy_fp16_versions", None) == versions:
+                return
+            if not all(torch.equal(p, p.half().to(p.dtype)) for p in params):
+                self._lossy_fp16_versions = versions
+                return
+
+        for m in modules:
+            m.to(dtype)
+
     @property
     def device(self):
         return next(self.parameters()).device
