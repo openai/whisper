@@ -582,7 +582,8 @@ def cli():
         args["language"] = "en"
 
     temperature = args.pop("temperature")
-    if (increment := args.pop("temperature_increment_on_fallback")) is not None:
+    increment = args.pop("temperature_increment_on_fallback")
+    if increment is not None and temperature < 1.0:
         temperature = tuple(np.arange(temperature, 1.0 + 1e-6, increment))
     else:
         temperature = [temperature]
