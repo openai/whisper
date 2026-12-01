@@ -74,9 +74,11 @@ This dataset consists of 64 segments from The Late Show with Stephen Colbert. Th
 
 ### Rev16
 
-We use a subset of 16 files from the 30 podcast episodes in [Rev.AI's Podcast Transcription Benchmark](https://www.rev.ai/blog/podcast-transcription-benchmark-part-1/), after finding that there are multiple cases where a significant portion of the audio and the labels did not match, mostly on the parts introducing the sponsors. We selected 16 episodes that do not have this error, whose "file number" are:
+We use a subset of 16 files from the 30 podcast episodes in Rev.AI's Podcast Transcription Benchmark, after finding that there are multiple cases where a significant portion of the audio and the labels did not match, mostly on the parts introducing the sponsors. We selected 16 episodes that do not have this error, whose "file number" are:
 
     3 4 9 10 11 14 17 18 20 21 23 24 26 27 29 32
+
+[Rev's Rev16 dataset](https://github.com/revdotcom/speech-datasets/tree/main/rev16) provides the verbatim transcripts and links to the recordings for these 16 episodes.
 
 ### Kincaid46
 
