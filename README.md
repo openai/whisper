@@ -38,6 +38,9 @@ sudo apt update && sudo apt install ffmpeg
 # on Arch Linux
 sudo pacman -S ffmpeg
 
+# on SLES/openSUSE
+sudo zypper install ffmpeg
+
 # on MacOS using Homebrew (https://brew.sh/)
 brew install ffmpeg
 
