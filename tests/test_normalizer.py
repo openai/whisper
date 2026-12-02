@@ -58,6 +58,11 @@ def test_number_normalizer(std):
     assert std("nine one one") == "911"
     assert std("nine double one") == "911"
     assert std("one triple oh one") == "10001"
+    for zero in ("0", "zero"):
+        assert std(f"{zero} point two five") == "0.25"
+        assert std(f"{zero} double eight") == "088"
+        assert std(f"{zero} oh eight") == "008"
+    assert std("0 point two five dollars") == "¢25"
 
     assert std("two thousandth") == "2000th"
     assert std("thirty two thousandth") == "32000th"
