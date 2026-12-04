@@ -275,7 +275,8 @@ class Tokenizer:
         return tuple(sorted(result))
 
     def split_to_word_tokens(self, tokens: List[int]):
-        if self.language in {"zh", "ja", "th", "lo", "my", "yue"}:
+        output_language = "en" if self.task == "translate" else self.language
+        if output_language in {"zh", "ja", "th", "lo", "my", "yue", "km"}:
             # These languages don't typically use spaces, so it is difficult to split words
             # without morpheme analysis. Here, we instead split words at any
             # position where the tokens are decoded as valid unicode points

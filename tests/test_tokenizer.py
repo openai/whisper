@@ -32,3 +32,23 @@ def test_split_on_unicode():
 
     assert words == [" elle", " est", " l", "'", "\ufffd", "é", "rit", "oire"]
     assert word_tokens == [[8404], [871], [287], [6], [246], [526], [3210], [20378]]
+
+
+def test_khmer_transcription_timestamp_groups():
+    tokenizer = get_tokenizer(multilingual=True, language="km", task="transcribe")
+    text = "ខ្ញុំរៀនភាសាខ្មែរ"
+    tokens = tokenizer.encode(text)
+    pieces, groups = tokenizer.split_to_word_tokens(tokens)
+
+    assert len(pieces) > 1
+    assert "".join(pieces) == text
+    assert [token for group in groups for token in group] == tokens
+
+
+def test_translation_timestamp_groups_use_english_word_boundaries():
+    tokenizer = get_tokenizer(multilingual=True, language="ja", task="translate")
+    tokens = tokenizer.encode(" an electroencephalogram")
+    words, groups = tokenizer.split_to_word_tokens(tokens)
+
+    assert words == [" an", " electroencephalogram"]
+    assert [token for group in groups for token in group] == tokens
