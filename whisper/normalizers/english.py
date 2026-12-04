@@ -216,7 +216,7 @@ class EnglishNumberNormalizer:
                     yield output(value)
                 yield output(current)
             elif current in self.zeros:
-                value = str(value or "") + "0"
+                value = ("" if value is None else str(value)) + "0"
             elif current in self.ones:
                 ones = self.ones[current]
 
@@ -365,8 +365,8 @@ class EnglishNumberNormalizer:
                 elif current == "double" or current == "triple":
                     if next in self.ones or next in self.zeros:
                         repeats = 2 if current == "double" else 3
-                        ones = self.ones.get(next, 0)
-                        value = str(value or "") + str(ones) * repeats
+                        digits = str(self.ones.get(next, 0)) * repeats
+                        value = ("" if value is None else str(value)) + digits
                         skip = True
                     else:
                         if value is not None:
@@ -374,7 +374,7 @@ class EnglishNumberNormalizer:
                         yield output(current)
                 elif current == "point":
                     if next in self.decimals or next_is_numeric:
-                        value = str(value or "") + "."
+                        value = ("" if value is None else str(value)) + "."
                 else:
                     # should all have been covered at this point
                     raise ValueError(f"Unexpected token: {current}")
