@@ -605,6 +605,10 @@ def cli():
         for option in word_options:
             if args[option]:
                 parser.error(f"--{option} requires --word_timestamps True")
+        if args["hallucination_silence_threshold"] is not None:
+            parser.error(
+                "--hallucination_silence_threshold requires --word_timestamps True"
+            )
     if args["max_line_count"] and not args["max_line_width"]:
         warnings.warn("--max_line_count has no effect without --max_line_width")
     if args["max_words_per_line"] and args["max_line_width"]:
