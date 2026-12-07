@@ -281,7 +281,9 @@ class WriteTSV(ResultWriter):
         for segment in result["segments"]:
             print(round(1000 * segment["start"]), file=file, end="\t")
             print(round(1000 * segment["end"]), file=file, end="\t")
-            print(segment["text"].strip().replace("\t", " "), file=file, flush=True)
+            # Keep each segment in one row for line-oriented TSV consumers.
+            text = re.sub(r"\r\n|[\r\n\t]", " ", segment["text"].strip())
+            print(text, file=file, flush=True)
 
 
 class WriteJSON(ResultWriter):
