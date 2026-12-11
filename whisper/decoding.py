@@ -82,7 +82,7 @@ class DecodingOptions:
     # whether to perform X->X "transcribe" or X->English "translate"
     task: str = "transcribe"
 
-    # language that the audio is in; uses detected language if None
+    # language that the audio is in; if None, detect it or use en for English-only models
     language: Optional[str] = None
 
     # sampling-related options
@@ -664,10 +664,13 @@ class DecodingTask:
         return audio_features
 
     def _detect_language(self, audio_features: Tensor, tokens: Tensor):
-        languages = [self.options.language] * audio_features.shape[0]
+        language = self.options.language
+        if language is None and not self.model.is_multilingual:
+            language = "en"
+        languages = [language] * audio_features.shape[0]
         lang_probs = None
 
-        if self.options.language is None or self.options.task == "lang_id":
+        if language is None or self.options.task == "lang_id":
             lang_tokens, lang_probs = self.model.detect_language(
                 audio_features, self.tokenizer
             )
