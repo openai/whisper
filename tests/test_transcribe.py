@@ -1,10 +1,48 @@
 import os
+import sys
+from unittest.mock import patch
 
 import pytest
 import torch
 
 import whisper
 from whisper.tokenizer import get_tokenizer
+from whisper.transcribe import cli
+
+
+@pytest.mark.parametrize("increment", ["0", "-0.2", "nan", "inf", "-inf"])
+def test_cli_rejects_invalid_fallback_increment(monkeypatch, capsys, increment):
+    option = f"--temperature_increment_on_fallback={increment}"
+    monkeypatch.setattr(sys, "argv", ["whisper", "audio.wav", option])
+
+    with patch(
+        "whisper.load_model", side_effect=AssertionError("unexpected model load")
+    ):
+        with pytest.raises(SystemExit) as exc:
+            cli()
+
+    assert exc.value.code == 2
+    error = capsys.readouterr().err
+    assert "--temperature_increment_on_fallback must be" in error
+    assert "positive finite number or None" in error
+
+
+@pytest.mark.parametrize(
+    "args, expected",
+    [
+        ([], [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]),
+        (["--temperature_increment_on_fallback", "0.5"], [0.0, 0.5, 1.0]),
+        (["--temperature_increment_on_fallback", "None"], [0.0]),
+    ],
+)
+def test_cli_fallback_schedule(monkeypatch, args, expected):
+    monkeypatch.setattr(sys, "argv", ["whisper", "audio.wav", *args])
+
+    with patch("whisper.load_model"), patch("whisper.transcribe.get_writer"):
+        with patch("whisper.transcribe.transcribe") as transcribe:
+            cli()
+
+    assert transcribe.call_args.kwargs["temperature"] == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("model_name", whisper.available_models())
