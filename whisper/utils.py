@@ -1,13 +1,18 @@
 import json
+import locale
 import os
 import re
 import sys
 import zlib
 from typing import Callable, List, Optional, TextIO
 
-system_encoding = sys.getdefaultencoding()
+system_encoding = (
+    getattr(sys.stdout, "encoding", None)
+    or locale.getpreferredencoding(False)
+    or "utf-8"
+).lower()
 
-if system_encoding != "utf-8":
+if system_encoding not in ("utf-8", "utf8"):
 
     def make_safe(string):
         # replaces any character not representable using the system default encoding with an '?',
