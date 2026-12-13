@@ -204,7 +204,13 @@ class SubtitlesWriter(ResultWriter):
                     for i, this_word in enumerate(subtitle):
                         start = self.format_timestamp(this_word["start"])
                         end = self.format_timestamp(this_word["end"])
-                        if last != start:
+                        # Overlapping words have no gap to fill. Keep the formatted
+                        # check for gaps that round to zero milliseconds.
+                        if (
+                            i > 0
+                            and subtitle[i - 1]["end"] < this_word["start"]
+                            and last != start
+                        ):
                             yield last, start, subtitle_text
 
                         yield start, end, "".join(
