@@ -21,6 +21,7 @@ from .decoding import DecodingOptions, DecodingResult
 from .timing import add_word_timestamps
 from .tokenizer import LANGUAGES, TO_LANGUAGE_CODE, get_tokenizer
 from .utils import (
+    audio_stem,
     exact_div,
     format_timestamp,
     get_end,
@@ -572,6 +573,16 @@ def cli():
     output_dir: str = args.pop("output_dir")
     output_format: str = args.pop("output_format")
     device: str = args.pop("device")
+    audio_paths = args.pop("audio")
+    paths_by_stem = {}
+    for audio_path in audio_paths:
+        stem = os.path.normcase(audio_stem(audio_path))
+        if stem in paths_by_stem:
+            parser.error(
+                f"{paths_by_stem[stem]!r} and {audio_path!r} have the same output name; "
+                "transcribe them separately with different output directories"
+            )
+        paths_by_stem[stem] = audio_path
     os.makedirs(output_dir, exist_ok=True)
 
     if model_name.endswith(".en") and args["language"] not in {"en", "English"}:
@@ -610,7 +621,7 @@ def cli():
     if args["max_words_per_line"] and args["max_line_width"]:
         warnings.warn("--max_words_per_line has no effect with --max_line_width")
     writer_args = {arg: args.pop(arg) for arg in word_options}
-    for audio_path in args.pop("audio"):
+    for audio_path in audio_paths:
         try:
             result = transcribe(model, audio_path, temperature=temperature, **args)
             writer(result, audio_path, **writer_args)
