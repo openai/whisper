@@ -363,9 +363,10 @@ class EnglishNumberNormalizer:
                             yield output(value)
                         yield output(current)
                 elif current == "double" or current == "triple":
-                    if next in self.ones or next in self.zeros:
+                    is_digit = next_is_numeric and len(next) == 1
+                    if next in self.ones or next in self.zeros or is_digit:
                         repeats = 2 if current == "double" else 3
-                        ones = self.ones.get(next, 0)
+                        ones = int(next) if is_digit else self.ones.get(next, 0)
                         value = str(value or "") + str(ones) * repeats
                         skip = True
                     else:
