@@ -530,6 +530,8 @@ class EnglishTextNormalizer:
 
         s = re.sub(r"[<\[][^>\]]*[>\]]", "", s)  # remove words between brackets
         s = re.sub(r"\(([^)]+?)\)", "", s)  # remove words between parenthesis
+        # Keep millimeters attached to the number until after filler removal.
+        s = re.sub(r"([0-9])\s+mm\b", r"\1mm", s)
         s = re.sub(self.ignore_patterns, "", s)
         s = re.sub(r"\s+'", "'", s)  # when there's a space before an apostrophe
 

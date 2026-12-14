@@ -96,6 +96,8 @@ def test_text_normalizer():
     assert std("she's been like") == "she has been like"
     assert std("10km") == "10 km"
     assert std("10mm") == "10 mm"
+    assert std("10 mm") == "10 mm"
+    assert std("mm, it is 2.5 mm thick") == "it is 2.5 mm thick"
     assert std("RC232") == "rc 232"
 
     assert (
