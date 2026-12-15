@@ -533,12 +533,17 @@ class EnglishTextNormalizer:
         s = re.sub(self.ignore_patterns, "", s)
         s = re.sub(r"\s+'", "'", s)  # when there's a space before an apostrophe
 
+        # Separate hyphens before title expansion turns "SR-71" into "senior -71".
+        # Include all signs that NFKD folds to ASCII plus or hyphen-minus below.
+        s = re.sub(r"(?<=\S)[+⁺₊﬩﹢＋﹣－-]", " ", s)
+
         for pattern, replacement in self.replacers.items():
             s = re.sub(pattern, replacement, s)
 
         s = re.sub(r"(\d),(\d)", r"\1\2", s)  # remove commas between digits
         s = re.sub(r"\.([^0-9]|$)", r" \1", s)  # remove periods not followed by numbers
-        s = remove_symbols_and_diacritics(s, keep=".%$¢€£")  # keep numeric symbols
+        s = remove_symbols_and_diacritics(s, keep=".%$¢€£+-")
+        s = re.sub(r"[+-](?!\d)", " ", s)  # keep signs attached to digits
 
         s = self.standardize_numbers(s)
         s = self.standardize_spellings(s)
