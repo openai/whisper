@@ -102,3 +102,25 @@ def test_text_normalizer():
         std("Mr. Park visited Assoc. Prof. Kim Jr.")
         == "mister park visited associate professor kim junior"
     )
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("temperature -5 degrees", "temperature -5 degrees"),
+        ("+3.5 to -2.5", "+3.5 to -2.5"),
+        ("-1", "-1"),
+        ("-10%", "-10%"),
+        ("COVID-19", "covid 19"),
+        ("SR-71", "senior 71"),
+        ("SR－71", "senior 71"),
+        ("10－12", "10 12"),
+        ("5＋2", "5 2"),
+        ("10-12", "10 12"),
+        ("5+2", "5 2"),
+        ("C++17", "c 17"),
+        ("- 5", "5"),
+    ],
+)
+def test_text_normalizer_numeric_signs(text, expected):
+    assert EnglishTextNormalizer()(text) == expected
