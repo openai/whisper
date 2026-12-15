@@ -320,12 +320,16 @@ def add_word_timestamps(
 
     time_offset = segments[0]["seek"] * HOP_LENGTH / SAMPLE_RATE
     word_index = 0
+    saved_tokens = 0
+    segment_end_token = 0
 
+    # Merging punctuation can pull tokens from the next segment into a word.
+    # Use cumulative offsets to avoid counting those tokens twice.
     for segment, text_tokens in zip(segments, text_tokens_per_segment):
-        saved_tokens = 0
+        segment_end_token += len(text_tokens)
         words = []
 
-        while word_index < len(alignment) and saved_tokens < len(text_tokens):
+        while word_index < len(alignment) and saved_tokens < segment_end_token:
             timing = alignment[word_index]
 
             if timing.word:

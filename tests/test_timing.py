@@ -3,7 +3,14 @@ import pytest
 import scipy.ndimage
 import torch
 
-from whisper.timing import dtw_cpu, dtw_cuda, median_filter
+from whisper.timing import (
+    WordTiming,
+    add_word_timestamps,
+    dtw_cpu,
+    dtw_cuda,
+    median_filter,
+)
+from whisper.tokenizer import get_tokenizer
 
 sizes = [
     (10, 20),
@@ -94,3 +101,35 @@ def test_median_filter_equivalence(shape):
         filtered_gpu = median_filter(x.cuda(), filter_width).cpu()
 
         assert np.allclose(filtered_cpu, filtered_gpu)
+
+
+def test_word_timestamps_across_segment_boundary(monkeypatch):
+    tokenizer = get_tokenizer(False)
+    segments = [
+        dict(seek=0, start=i, end=i + 1, tokens=tokenizer.encode(text))
+        for i, text in enumerate([" Hello", ", next", " last"])
+    ]
+
+    def align(model, tokenizer, text_tokens, mel, num_frames):
+        words, tokens = tokenizer.split_to_word_tokens(text_tokens)
+        return [
+            WordTiming(word, ids, i * 0.5, (i + 1) * 0.5, 1.0)
+            for i, (word, ids) in enumerate(zip(words, tokens))
+        ]
+
+    monkeypatch.setattr("whisper.timing.find_alignment", align)
+    add_word_timestamps(
+        segments=segments,
+        model=None,
+        tokenizer=tokenizer,
+        mel=None,
+        num_frames=300,
+        last_speech_timestamp=0.0,
+    )
+
+    # The comma attaches to the first word but belongs to the second segment's tokens.
+    assert [[w["word"] for w in s["words"]] for s in segments] == [
+        [" Hello,"],
+        [" next"],
+        [" last"],
+    ]
