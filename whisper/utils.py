@@ -127,13 +127,14 @@ class SubtitlesWriter(ResultWriter):
         *,
         max_line_width: Optional[int] = None,
         max_line_count: Optional[int] = None,
-        highlight_words: bool = False,
+        highlight_words: Optional[bool] = None,
         max_words_per_line: Optional[int] = None,
     ):
         options = options or {}
         max_line_width = max_line_width or options.get("max_line_width")
         max_line_count = max_line_count or options.get("max_line_count")
-        highlight_words = highlight_words or options.get("highlight_words", False)
+        if highlight_words is None:
+            highlight_words = options.get("highlight_words", False)
         max_words_per_line = max_words_per_line or options.get("max_words_per_line")
         preserve_segments = max_line_count is None or max_line_width is None
         max_line_width = max_line_width or 1000
