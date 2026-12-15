@@ -534,8 +534,8 @@ class EnglishTextNormalizer:
         s = re.sub(r"\s+'", "'", s)  # when there's a space before an apostrophe
 
         # Separate hyphens before title expansion turns "SR-71" into "senior -71".
-        # Include the fullwidth forms folded to ASCII by NFKD below.
-        s = re.sub(r"(?<=\S)[+＋－-]", " ", s)
+        # Include all signs that NFKD folds to ASCII plus or hyphen-minus below.
+        s = re.sub(r"(?<=\S)[+⁺₊﬩﹢＋﹣－-]", " ", s)
 
         for pattern, replacement in self.replacers.items():
             s = re.sub(pattern, replacement, s)
