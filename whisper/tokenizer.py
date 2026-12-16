@@ -369,8 +369,11 @@ def get_tokenizer(
     *,
     num_languages: int = 99,
     language: Optional[str] = None,
-    task: Optional[str] = None,  # Literal["transcribe", "translate", None]
+    task: Optional[str] = None,  # Literal["transcribe", "translate", "lang_id", None]
 ) -> Tokenizer:
+    if task not in (None, "transcribe", "translate", "lang_id"):
+        raise ValueError(f"Unsupported task: {task}")
+
     if language is not None:
         language = language.lower()
         if language not in LANGUAGES:
