@@ -51,6 +51,7 @@ class EnglishNumberNormalizer:
                 start=1,
             )
         }
+        self.digit_names = ["zero", *self.ones][:10]
         self.ones_plural = {
             "sixes" if name == "six" else name + "s": (value, "s")
             for name, value in self.ones.items()
@@ -363,11 +364,11 @@ class EnglishNumberNormalizer:
                             yield output(value)
                         yield output(current)
                 elif current == "double" or current == "triple":
-                    is_digit = next_is_numeric and len(next) == 1
-                    if next in self.ones or next in self.zeros or is_digit:
+                    if next in self.ones or next in self.zeros:
                         repeats = 2 if current == "double" else 3
-                        ones = int(next) if is_digit else self.ones.get(next, 0)
-                        value = str(value or "") + str(ones) * repeats
+                        ones = self.ones.get(next, 0)
+                        digits = "" if value is None else str(value)
+                        value = digits + str(ones) * repeats
                         skip = True
                     else:
                         if value is not None:
@@ -412,6 +413,14 @@ class EnglishNumberNormalizer:
 
         # but remove spaces which could be a suffix
         s = re.sub(r"([0-9])\s+(st|nd|rd|th|s)\b", r"\1\2", s)
+
+        # Let "double 5" and "double five" share the same parsing rules.
+        if "double" in s or "triple" in s:
+            s = re.sub(
+                r"(?<!\S)(double|triple)\s+(\d)(?!\S)",
+                lambda m: f"{m[1]} {self.digit_names[int(m[2])]}",
+                s,
+            )
 
         return s
 
