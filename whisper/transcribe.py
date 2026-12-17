@@ -610,6 +610,7 @@ def cli():
     if args["max_words_per_line"] and args["max_line_width"]:
         warnings.warn("--max_words_per_line has no effect with --max_line_width")
     writer_args = {arg: args.pop(arg) for arg in word_options}
+    any_succeeded = False
     for audio_path in args.pop("audio"):
         try:
             result = transcribe(model, audio_path, temperature=temperature, **args)
@@ -617,6 +618,11 @@ def cli():
         except Exception as e:
             traceback.print_exc()
             print(f"Skipping {audio_path} due to {type(e).__name__}: {str(e)}")
+        else:
+            any_succeeded = True
+
+    if not any_succeeded:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
