@@ -57,7 +57,8 @@ def load_audio(file: str, sr: int = SAMPLE_RATE):
     try:
         out = run(cmd, capture_output=True, check=True).stdout
     except CalledProcessError as e:
-        raise RuntimeError(f"Failed to load audio: {e.stderr.decode()}") from e
+        stderr = e.stderr.decode(errors="replace")
+        raise RuntimeError(f"Failed to load audio: {stderr}") from e
 
     return np.frombuffer(out, np.int16).flatten().astype(np.float32) / 32768.0
 
