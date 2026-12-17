@@ -24,6 +24,15 @@ def test_number_normalizer(std):
     assert std("£77 thousands") == "£77000s"
 
     assert std("two double o eight") == "2008"
+    assert std("two double 0 eight") == "2008"
+    assert std("nine double 1") == "911"
+    assert std("triple 7") == "777"
+    assert std("0 double 5") == "055"
+    assert std("0 triple zero") == "0000"
+    assert std("minus double 5") == "-55"
+    assert std("plus triple 0") == "+000"
+    assert std("double 12") == "double 12"
+    assert std("triple 1.5") == "triple 1.5"
 
     assert std("three thousand twenty nine") == "3029"
     assert std("forty three thousand two hundred sixty") == "43260"
