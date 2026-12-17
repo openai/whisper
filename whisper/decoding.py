@@ -744,11 +744,14 @@ class DecodingTask:
         tokens = tokens.reshape(n_audio, self.n_group, -1)
         sum_logprobs = sum_logprobs.reshape(n_audio, self.n_group)
 
-        # get the final candidates for each group, and slice between the first sampled token and EOT
+        # The prompt may contain EOT, so only look for it in the sampled tokens.
+        def sampled_tokens(sequence: Tensor) -> Tensor:
+            sampled = sequence[self.sample_begin :]
+            return sampled[: (sampled == tokenizer.eot).nonzero()[0, 0]]
+
         tokens, sum_logprobs = self.decoder.finalize(tokens, sum_logprobs)
         tokens: List[List[Tensor]] = [
-            [t[self.sample_begin : (t == tokenizer.eot).nonzero()[0, 0]] for t in s]
-            for s in tokens
+            [sampled_tokens(t) for t in group] for group in tokens
         ]
 
         # select the top-ranked sample in each group
