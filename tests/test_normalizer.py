@@ -76,6 +76,8 @@ def test_number_normalizer(std):
     assert std("forty eight and a half dollars") == "$48.5"
     assert std("b747") == "b 747"
     assert std("10 th") == "10th"
+    assert std("21 st") == "21st"
+    assert std("1 st") == "1st"
     assert std("10th") == "10th"
 
     assert std("one") == "one"
@@ -97,6 +99,9 @@ def test_text_normalizer():
     assert std("10km") == "10 km"
     assert std("10mm") == "10 mm"
     assert std("RC232") == "rc 232"
+    assert std("21 St. Louis") == "21 saint louis"
+    assert std("11 St Louis") == "11 saint louis"
+    assert std("22 St Louis") == "22 saint louis"
 
     assert (
         std("Mr. Park visited Assoc. Prof. Kim Jr.")
