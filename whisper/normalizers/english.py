@@ -486,6 +486,8 @@ class EnglishTextNormalizer:
             # contractions in titles/prefixes
             r"\bmr\b": "mister ",
             r"\bmrs\b": "missus ",
+            # Join 1 st, 21 st, etc. before expanding the title "St.".
+            r"\b(\d*1)(?<!11)\s+st\b(?!\.\s+\w)": r"\1st",
             r"\bst\b": "saint ",
             r"\bdr\b": "doctor ",
             r"\bprof\b": "professor ",
