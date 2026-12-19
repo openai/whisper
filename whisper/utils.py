@@ -284,6 +284,23 @@ class WriteTSV(ResultWriter):
             print(segment["text"].strip().replace("\t", " "), file=file, flush=True)
 
 
+class WriteLRC(ResultWriter):
+    extension: str = "lrc"
+
+    def write_result(
+        self, result: dict, file: TextIO, options: Optional[dict] = None, **kwargs
+    ):
+        for segment in result["segments"]:
+            lines = segment["text"].splitlines()
+            text = " ".join(line.strip() for line in lines if line.strip())
+            if not text:
+                continue
+
+            minutes, remainder = divmod(round(segment["start"] * 100), 6000)
+            seconds, hundredths = divmod(remainder, 100)
+            print(f"[{minutes:02d}:{seconds:02d}.{hundredths:02d}]{text}", file=file)
+
+
 class WriteJSON(ResultWriter):
     extension: str = "json"
 
@@ -306,6 +323,10 @@ class WriteJSONL(ResultWriter):
 def get_writer(
     output_format: str, output_dir: str
 ) -> Callable[[dict, TextIO, dict], None]:
+    # Keep lyrics opt-in so default transcriptions produce the same files.
+    if output_format == "lrc":
+        return WriteLRC(output_dir)
+
     writers = {
         "txt": WriteTXT,
         "vtt": WriteVTT,
