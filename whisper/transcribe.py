@@ -307,6 +307,7 @@ def transcribe(
 
                 if should_skip:
                     seek += segment_size  # fast-forward to the next segment boundary
+                    pbar.update(segment_size)
                     continue
 
             previous_seek = seek
