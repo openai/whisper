@@ -1,7 +1,3 @@
-numba
-numpy
-torch
-tqdm
-more-itertools
-tiktoken
-triton>=2.0.0;platform_machine=="x86_64" and sys_platform=="linux" or sys_platform=="linux2"
+openai-whisper==20250625
+tkinterdnd2==0.7.0
+torch==2.10.0

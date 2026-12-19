@@ -1,0 +1,3 @@
+# Pruebas de integración
+
+Usar el Python de %LOCALAPPDATA%\WHISPRA\.venv\Scripts y ejecutar tests/integration_gui.py con cuatro argumentos: app/ui/main.pyw, un OGG autorizado en español, un WAV corto en español y un directorio de resultados externo. Junto al WAV se requieren una carpeta formats con MP3, OPUS, M4A, FLAC y MP4 y un archivo english-test.wav para probar detección automática. Mantener todas las muestras fuera del repositorio. La prueba verifica GPU, salida TXT/SRT/VTT, cola, progreso, cancelación, detección de idioma, hash del original y bloquea las conexiones de red de Python durante la inferencia.
