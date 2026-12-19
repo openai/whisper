@@ -101,6 +101,8 @@ whisper japanese.wav --model medium --language Japanese --task translate
 
 > **Note:** The `turbo` model will return the original language even if `--task translate` is specified. Use `medium` or `large` for the best translation results.
 
+To export synchronized lyrics, use `whisper song.wav --output_format lrc`. Each nonempty segment becomes one line with its start time in minutes, seconds and hundredths of a second. The default `all` setting skips LRC files.
+
 Run the following to view all available options:
 
 ```bash
