@@ -55,6 +55,8 @@ def test_number_normalizer(std):
 
     assert std("double oh seven") == "007"
     assert std("double zero seven") == "007"
+    assert std("double ten") == "double 10"
+    assert std("triple nineteen") == "triple 19"
     assert std("nine one one") == "911"
     assert std("nine double one") == "911"
     assert std("one triple oh one") == "10001"

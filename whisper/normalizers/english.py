@@ -363,7 +363,11 @@ class EnglishNumberNormalizer:
                             yield output(value)
                         yield output(current)
                 elif current == "double" or current == "triple":
-                    if next in self.ones or next in self.zeros:
+                    # Only single digits can be repeated this way, as in
+                    # "double oh seven". A following teen word such as "ten"
+                    # is a two-digit number, so leave it to be normalized
+                    # on its own instead of repeating both digits.
+                    if next in self.zeros or (next in self.ones and self.ones[next] < 10):
                         repeats = 2 if current == "double" else 3
                         ones = self.ones.get(next, 0)
                         value = str(value or "") + str(ones) * repeats
