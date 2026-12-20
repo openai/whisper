@@ -14,6 +14,7 @@ from .audio import (
     N_FRAMES,
     N_SAMPLES,
     SAMPLE_RATE,
+    load_audio,
     log_mel_spectrogram,
     pad_or_trim,
 )
@@ -52,6 +53,7 @@ def transcribe(
     append_punctuations: str = "\"'.。,，!！?？:：”)]}、",
     clip_timestamps: Union[str, List[float]] = "0",
     hallucination_silence_threshold: Optional[float] = None,
+    seek_clips: bool = False,
     **decode_options,
 ):
     """
@@ -115,6 +117,12 @@ def transcribe(
         Comma-separated list start,end,start,end,... timestamps (in seconds) of clips to process.
         The last end timestamp defaults to the end of the file.
 
+    seek_clips: bool
+        Seek directly to each start,end pair in a seekable file with FFmpeg. Each clip
+        is normalized independently, and language detection uses the first clip.
+        Boundaries and transcription may differ from full-file processing. Timestamps
+        stay relative to the original file.
+
     hallucination_silence_threshold: Optional[float]
         When word_timestamps is True, skip silent periods longer than this threshold (in seconds)
         when a possible hallucination is detected
@@ -135,10 +143,40 @@ def transcribe(
     if dtype == torch.float32:
         decode_options["fp16"] = False
 
-    # Pad 30-seconds of silence to the input audio, for slicing
-    mel = log_mel_spectrogram(audio, model.dims.n_mels, padding=N_SAMPLES)
-    content_frames = mel.shape[-1] - N_FRAMES
-    content_duration = float(content_frames * HOP_LENGTH / SAMPLE_RATE)
+    if isinstance(clip_timestamps, str):
+        clip_timestamps = [
+            float(ts) for ts in (clip_timestamps.split(",") if clip_timestamps else [])
+        ]
+    seek_points: List[int] = [round(ts * FRAMES_PER_SECOND) for ts in clip_timestamps]
+
+    def load_clip(start: int, end: int):
+        samples = load_audio(
+            audio,
+            start=start / FRAMES_PER_SECOND,
+            duration=(end - start) / FRAMES_PER_SECOND,
+        )
+        if samples.size < HOP_LENGTH:
+            raise ValueError(f"No audio at {start / FRAMES_PER_SECOND}s")
+        return log_mel_spectrogram(samples, model.dims.n_mels, padding=N_SAMPLES)
+
+    if seek_clips:
+        if not isinstance(audio, str):
+            raise ValueError("seek_clips requires a seekable audio file")
+        if not seek_points or len(seek_points) % 2:
+            raise ValueError("seek_clips requires start,end pairs")
+        clips = list(zip(seek_points[::2], seek_points[1::2]))
+        if any(start < 0 or start >= end for start, end in clips):
+            raise ValueError("Each clip must have a nonnegative start and a later end")
+        mel = load_clip(*clips[0])
+        total_frames = sum(end - start for start, end in clips)
+    else:
+        mel = log_mel_spectrogram(audio, model.dims.n_mels, padding=N_SAMPLES)
+        total_frames = mel.shape[-1] - N_FRAMES
+        if not seek_points:
+            seek_points.append(0)
+        if len(seek_points) % 2:
+            seek_points.append(total_frames)
+        clips = list(zip(seek_points[::2], seek_points[1::2]))
 
     if decode_options.get("language", None) is None:
         if not model.is_multilingual:
@@ -164,17 +202,6 @@ def transcribe(
         language=language,
         task=task,
     )
-
-    if isinstance(clip_timestamps, str):
-        clip_timestamps = [
-            float(ts) for ts in (clip_timestamps.split(",") if clip_timestamps else [])
-        ]
-    seek_points: List[int] = [round(ts * FRAMES_PER_SECOND) for ts in clip_timestamps]
-    if len(seek_points) == 0:
-        seek_points.append(0)
-    if len(seek_points) % 2 == 1:
-        seek_points.append(content_frames)
-    seek_clips: List[Tuple[int, int]] = list(zip(seek_points[::2], seek_points[1::2]))
 
     punctuation = "\"'“¿([{-\"'.。,，!！?？:：”)]}、"
 
@@ -224,7 +251,7 @@ def transcribe(
         return decode_result
 
     clip_idx = 0
-    seek = seek_clips[clip_idx][0]
+    seek = clips[clip_idx][0]
     input_stride = exact_div(
         N_FRAMES, model.dims.n_audio_ctx
     )  # mel frames per output token: 2
@@ -262,26 +289,34 @@ def transcribe(
 
     # show the progress bar when verbose is False (if True, transcribed text will be printed)
     with tqdm.tqdm(
-        total=content_frames, unit="frames", disable=verbose is not False
+        total=total_frames, unit="frames", disable=verbose is not False
     ) as pbar:
         last_speech_timestamp = 0.0
         # NOTE: This loop is obscurely flattened to make the diff readable.
         # A later commit should turn this into a simpler nested loop.
-        # for seek_clip_start, seek_clip_end in seek_clips:
+        # for seek_clip_start, seek_clip_end in clips:
         #     while seek < seek_clip_end
-        while clip_idx < len(seek_clips):
-            seek_clip_start, seek_clip_end = seek_clips[clip_idx]
+        while clip_idx < len(clips):
+            seek_clip_start, seek_clip_end = clips[clip_idx]
+            # Keep seek and all timestamps in the source timeline. Only mel indexing
+            # is relative to the audio returned by FFmpeg.
+            mel_start = seek_clip_start if seek_clips else 0
+            content_frames = mel_start + mel.shape[-1] - N_FRAMES
+            content_duration = content_frames / FRAMES_PER_SECOND
             if seek < seek_clip_start:
                 seek = seek_clip_start
-            if seek >= seek_clip_end:
+            if seek >= min(seek_clip_end, content_frames):
                 clip_idx += 1
-                if clip_idx < len(seek_clips):
-                    seek = seek_clips[clip_idx][0]
+                if clip_idx < len(clips):
+                    seek = clips[clip_idx][0]
+                    if seek_clips:
+                        mel = load_clip(*clips[clip_idx])
                 continue
             time_offset = float(seek * HOP_LENGTH / SAMPLE_RATE)
             window_end_time = float((seek + N_FRAMES) * HOP_LENGTH / SAMPLE_RATE)
             segment_size = min(N_FRAMES, content_frames - seek, seek_clip_end - seek)
-            mel_segment = mel[:, seek : seek + segment_size]
+            offset = seek - mel_start
+            mel_segment = mel[:, offset : offset + segment_size]
             segment_duration = segment_size * HOP_LENGTH / SAMPLE_RATE
             mel_segment = pad_or_trim(mel_segment, N_FRAMES).to(model.device).to(dtype)
 
@@ -563,6 +598,7 @@ def cli():
     parser.add_argument("--max_words_per_line", type=optional_int, default=None, help="(requires --word_timestamps True, no effect with --max_line_width) the maximum number of words in a segment")
     parser.add_argument("--threads", type=optional_int, default=0, help="number of threads used by torch for CPU inference; supercedes MKL_NUM_THREADS/OMP_NUM_THREADS")
     parser.add_argument("--clip_timestamps", type=str, default="0", help="comma-separated list start,end,start,end,... timestamps (in seconds) of clips to process, where the last end timestamp defaults to the end of the file")
+    parser.add_argument("--seek_clips", type=str2bool, default=False, help="seek to each --clip_timestamps start,end pair in a local file and normalize independently; language detection uses the first clip")
     parser.add_argument("--hallucination_silence_threshold", type=optional_float, help="(requires --word_timestamps True) skip silent periods longer than this threshold (in seconds) when a possible hallucination is detected")
     # fmt: on
 
