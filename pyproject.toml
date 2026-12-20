@@ -1,6 +1,6 @@
 [project]
 name = "whispra"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local. Private. Unlimited. Powered by OpenAI Whisper."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"

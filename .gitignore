@@ -27,3 +27,4 @@ ffmpeg-path.txt
 !requirements.txt
 *.txt
 !requirements.txt
+WHISPRA.spec

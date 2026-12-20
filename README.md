@@ -1,4 +1,4 @@
-# WHISPRA · 0.1.0
+# WHISPRA · 0.2.0
 
 **Local. Private. Unlimited.**
 Powered by OpenAI Whisper · Muriciod
@@ -25,6 +25,29 @@ Desde PowerShell, en la raíz del repositorio:
 El entorno virtual, modelos y registro se almacenan en %LOCALAPPDATA%\WHISPRA. Los modelos se descargan al primer uso y se reutilizan posteriormente. En la ventana añade audios, selecciona idioma, formato y destino, e inicia. Para consultar resultados utiliza Abrir carpeta.
 
 La aplicación ejecuta inferencia local sin servicios de pago ni envío de audio. Después de descargar los modelos puede funcionar sin Internet. Las transcripciones automáticas pueden contener errores.
+
+## Leer una transcripción
+
+Arrastra archivos al panel izquierdo o elige **Añadir archivos** o **Añadir carpeta**. Selecciona **Rápido (turbo)** para priorizar velocidad o **Pro (large-v3)** para priorizar precisión con mayor consumo de memoria. Los demás modelos siguen disponibles para el motor.
+
+Por defecto se genera TXT. Puedes combinarlo con SRT y VTT o elegir solo subtítulos. Comprueba el destino y pulsa **Iniciar transcripción**. El lector recibe segmentos al completar cada bloque de audio y muestra el texto final de Whisper al terminar. En clips cortos puede aparecer todo de una vez. Selecciona una fila para cambiar de resultado, usa Ctrl+C sobre una selección o **Copiar todo**. Un doble clic en una fila muestra rutas o errores.
+
+Las vistas se guardan en memoria durante la sesión. Quitar una fila descarta su vista. Al volver a iniciar se procesa toda la cola. Los archivos exportados permanecen en el destino. **Abrir carpeta** abre el resultado seleccionado o la última carpeta utilizada.
+
+## Ejecutable de Windows
+
+El ejecutable incluye la interfaz, el icono y el código del proceso de transcripción. Requiere el entorno local de WHISPRA del paso de instalación y FFmpeg. Reutiliza los modelos de ese equipo. Para reconstruirlo en un entorno de compilación separado con Python 3.11, desde la raíz del repositorio:
+
+~~~powershell
+$tools = Join-Path $env:LOCALAPPDATA 'WHISPRA\build-env'
+python -m venv $tools
+$python = Join-Path $tools 'Scripts\python.exe'
+& $python -m pip install pyinstaller==6.22.3 tkinterdnd2==0.7.0
+.\scripts\build.ps1 -Python $python
+.\dist\WHISPRA.exe
+~~~
+
+Para probar cambios del código fuente directamente, usa el lanzador de desarrollo del apartado de instalación. Consulta [las pruebas](docs/TESTING.md).
 
 ## Arquitectura
 

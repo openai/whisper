@@ -1,6 +1,7 @@
 import contextlib
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -45,7 +46,23 @@ def run(config):
         model = whisper.load_model(config["model"], device=device, download_root=str(MODELS))
     emit("loaded", device=str(next(model.parameters()).device))
 
+    class SegmentStream:
+        # Whisper 20250625 prints one timestamped record per decoded segment.
+        def write(self, line):
+            match = re.fullmatch(r"\[([\d:.]+) --> ([\d:.]+)\] (.*)", line, re.DOTALL)
+            if match and match[1] != match[2] and match[3].strip():
+                emit("segment", index=current, text=match[3])
+            return len(line)
+
+        def flush(self):
+            pass
+
     class Progress(tqdm.std.tqdm):
+        def __init__(self, *args, **kwargs):
+            # Verbose mode disables tqdm's counter. Keep the real frame count.
+            kwargs["disable"] = False
+            super().__init__(*args, **kwargs)
+
         def update(self, n=1):
             result = super().update(n)
             if self.total:
@@ -63,11 +80,12 @@ def run(config):
             source = Path(filename)
             if source.suffix.lower() not in EXTENSIONS:
                 raise ValueError("Formato de entrada no compatible.")
-            with contextlib.redirect_stdout(sys.stderr):
+            with contextlib.redirect_stdout(SegmentStream()):
                 result = model.transcribe(str(source), language=config["language"], task="transcribe",
-                                          verbose=False, fp16=device == "cuda")
+                                          verbose=True, fp16=device == "cuda")
             if device == "cuda":
                 torch.cuda.synchronize()
+            emit("text", index=current, text=result["text"].strip())
             stem = source.stem
             suffix = 2
             while any((destination / (stem + "." + fmt)).exists() for fmt in config["formats"]):

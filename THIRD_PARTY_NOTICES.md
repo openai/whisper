@@ -7,4 +7,6 @@
 - FFmpeg — external system dependency, LGPL/GPL depending on build. https://ffmpeg.org/legal.html
 - Transitive dependencies include NumPy (BSD-3-Clause), Numba (BSD-2-Clause), llvmlite (BSD-2-Clause), tiktoken (MIT), tqdm (MPL-2.0/MIT), more-itertools (MIT), requests (Apache-2.0), and other dependencies. Consult installed distributions' license metadata and files in the Python environment.
 
+PyInstaller 6.22.3 (build tool) — GPL-2.0-or-later with the bootloader exception. https://pyinstaller.org/en/stable/license.html
+
 No third-party binaries or model weights are distributed in the WHISPRA repository. The upstream snapshot retains original attribution.

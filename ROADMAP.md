@@ -1,6 +1,5 @@
 # Roadmap
 
-- Rediseño visual e identidad gráfica.
 - Faster-Whisper y benchmarks de rendimiento.
 - Identificación de hablantes.
 - Editor de transcripciones e historial de archivos.
