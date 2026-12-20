@@ -5,6 +5,8 @@ Powered by OpenAI Whisper · Muriciod
 
 Aplicación independiente para transcripción local en Windows. Proyecto de Muriciod basado en el motor oficial de OpenAI Whisper.
 
+Download: https://github.com/Muriciod/WHISPRA/releases/tag/v0.2.0
+
 ## Características
 
 Tema oscuro, selección de archivos y carpetas, arrastrar y soltar, cola, cancelación, progreso de descarga y transcripción, tiempo, idioma, modelo, destino, errores y apertura de resultados. Español y Turbo predeterminados; detección automática y modelos multilingües.
