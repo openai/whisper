@@ -128,6 +128,29 @@ def test_clip_trims_padded_words_from_text_and_prompt(monkeypatch):
     assert tokenizer.decode(segment["tokens"]) == result["text"]
 
 
+@pytest.mark.parametrize("end", [0.01, 0.02, 0.03])
+def test_unalignable_window_skips_only_that_clip(end, monkeypatch):
+    def align(*, segments, **kwargs):
+        for segment in segments:
+            segment["words"] = []
+
+    monkeypatch.setattr(
+        import_module("whisper.transcribe"), "add_word_timestamps", align
+    )
+    model = RecordingModel()
+    result = transcribe(
+        model,
+        AUDIO,
+        seek_clips=True,
+        clip_timestamps=[0, end, 2, 3],
+        word_timestamps=True,
+        fp16=False,
+        verbose=True,
+    )
+    assert len(model.windows) == 1
+    assert [s["start"] for s in result["segments"]] == [2]
+
+
 def test_clip_past_eof_uses_only_available_audio():
     result = transcribe(
         RecordingModel(), AUDIO, seek_clips=True, clip_timestamps=[9, 60], fp16=False

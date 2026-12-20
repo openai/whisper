@@ -122,7 +122,8 @@ def transcribe(
         is normalized independently, and language detection uses the first clip.
         Boundaries and transcription may differ from full-file processing. Timestamps
         stay relative to the original file. The first clip must contain audio.
-        Later clips beyond the end of the file are skipped.
+        Later clips beyond the end of the file are skipped. With word timestamps,
+        windows shorter than two audio tokens (40 ms) cannot be aligned and are skipped.
 
     hallucination_silence_threshold: Optional[float]
         When word_timestamps is True, skip silent periods longer than this threshold (in seconds)
@@ -322,6 +323,12 @@ def transcribe(
             time_offset = float(seek * HOP_LENGTH / SAMPLE_RATE)
             window_end_time = float((seek + N_FRAMES) * HOP_LENGTH / SAMPLE_RATE)
             segment_size = min(N_FRAMES, clip_end - seek)
+            if seek_clips and word_timestamps and segment_size < 2 * input_stride:
+                # Alignment needs separate start and end positions. A short tail
+                # can otherwise yield a negative time on the first frame.
+                seek += segment_size
+                pbar.update(segment_size)
+                continue
             offset = seek - mel_start
             mel_segment = mel[:, offset : offset + segment_size]
             segment_duration = segment_size * HOP_LENGTH / SAMPLE_RATE
