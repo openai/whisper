@@ -442,6 +442,17 @@ def transcribe(
                 )
                 seek += segment_size
 
+            if seek_clips:
+                # A lone segment is assigned the window start above. Check its
+                # actual first token before alignment can move it out of padding.
+                current_segments = [
+                    segment
+                    for segment in current_segments
+                    if not segment["tokens"]
+                    or (segment["tokens"][0] - tokenizer.timestamp_begin) * input_stride
+                    < segment_size
+                ]
+
             if word_timestamps:
                 add_word_timestamps(
                     segments=current_segments,
@@ -532,12 +543,14 @@ def transcribe(
                 for segment in current_segments:
                     segment["end"] = min(segment["end"], end_time)
                     if "words" in segment:
-                        segment["words"] = [
-                            word
-                            for word in segment["words"]
-                            if word["start"] < end_time
-                        ]
-                        for word in segment["words"]:
+                        words = [w for w in segment["words"] if w["start"] < end_time]
+                        if len(words) != len(segment["words"]):
+                            # The next window's prompt and the transcript both come
+                            # from the segment tokens. Trim them along with the words.
+                            segment["words"] = words
+                            segment["text"] = "".join(w["word"] for w in words)
+                            segment["tokens"] = tokenizer.encode(segment["text"])
+                        for word in words:
                             word["end"] = min(word["end"], end_time)
                 if seek <= previous_seek:
                     seek = previous_seek + segment_size

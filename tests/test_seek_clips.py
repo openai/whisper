@@ -1,3 +1,4 @@
+from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +17,11 @@ def test_seek_decodes_requested_samples():
     full = load_audio(AUDIO)
     clip = load_audio(AUDIO, start=1.5, duration=0.5)
     np.testing.assert_array_equal(clip, full[SAMPLE_RATE * 3 // 2 : SAMPLE_RATE * 2])
+
+
+def test_submillisecond_seek():
+    samples = load_audio(AUDIO, start=1.00005, duration=0.25)
+    assert len(samples) == SAMPLE_RATE // 4
 
 
 class RecordingModel:
@@ -72,6 +78,54 @@ def test_clip_excludes_timestamps_in_padding(consecutive):
     )
     assert result["text"] == " hello"
     assert [(s["start"], s["end"]) for s in result["segments"]] == [(2, 3)]
+
+
+@pytest.mark.parametrize("word_timestamps", [False, True])
+def test_clip_ignores_speech_starting_in_padding(monkeypatch, word_timestamps):
+    def check_alignment(*, segments, **kwargs):
+        assert not segments
+
+    monkeypatch.setattr(
+        import_module("whisper.transcribe"), "add_word_timestamps", check_alignment
+    )
+    tokenizer = get_tokenizer(False)
+    start = tokenizer.timestamp_begin
+    tokens = [start + 30, *tokenizer.encode(" padded"), start + 40]
+    result = transcribe(
+        RecordingModel(tokens),
+        AUDIO,
+        seek_clips=True,
+        clip_timestamps=[2, 2.5],
+        fp16=False,
+        word_timestamps=word_timestamps,
+    )
+    assert result["text"] == ""
+    assert result["segments"] == []
+
+
+def test_clip_trims_padded_words_from_text_and_prompt(monkeypatch):
+    def align(*, segments, **kwargs):
+        segments[0]["words"] = [
+            {"start": 2.4, "end": 3.1, "word": " hello"},
+            {"start": 3.1, "end": 3.4, "word": " padded"},
+        ]
+
+    monkeypatch.setattr(
+        import_module("whisper.transcribe"), "add_word_timestamps", align
+    )
+    tokenizer = get_tokenizer(False)
+    result = transcribe(
+        RecordingModel(tokenizer.encode(" hello padded")),
+        AUDIO,
+        seek_clips=True,
+        clip_timestamps=[2, 3],
+        fp16=False,
+        word_timestamps=True,
+    )
+    segment = result["segments"][0]
+    assert segment["words"] == [{"start": 2.4, "end": 3, "word": " hello"}]
+    assert segment["text"] == result["text"] == " hello"
+    assert tokenizer.decode(segment["tokens"]) == result["text"]
 
 
 def test_clip_past_eof_uses_only_available_audio():
