@@ -11,7 +11,13 @@ Tema oscuro, selección de archivos y carpetas, arrastrar y soltar, cola, cancel
 
 Entradas: MP3, WAV, OGG, OPUS, M4A, FLAC, MP4. Salidas: TXT, SRT, VTT. Los originales se conservan.
 
-## Instalación y uso
+## Instalador de Windows
+
+Descarga **WHISPRA-Setup-0.2.0-win64.exe** cuando esté disponible, ábrelo y sigue el asistente. Requiere Windows 10/11 x64 e Internet durante la primera preparación y descarga de modelos. Configura automáticamente Python privado, FFmpeg y PyTorch (CPU o CUDA según el equipo). Si falta el runtime de Microsoft Visual C++, puede solicitar autorización administrativa para instalarlo.
+
+El asistente crea accesos directos y una entrada en Aplicaciones instaladas. Los modelos y el entorno de inferencia se guardan en %LOCALAPPDATA%\WHISPRA y se conservan al desinstalar o actualizar la interfaz. La aplicación se instala por usuario. Un registro de preparación queda en install.log dentro del directorio del entorno.
+
+## Instalación y uso desde el código fuente
 
 Windows, Python 3.11 de 64 bits y FFmpeg disponible en PATH. Se recomienda GPU NVIDIA con controlador actualizado. Para RTX 50 (Blackwell), PyTorch 2.10 con CUDA 12.8 incluye sm_120. CPU compatible, con menor velocidad. Turbo requiere aproximadamente 6 GB de VRAM; otros modelos varían.
 
@@ -48,6 +54,10 @@ $python = Join-Path $tools 'Scripts\python.exe'
 ~~~
 
 Para probar cambios del código fuente directamente, usa el lanzador de desarrollo del apartado de instalación. Consulta [las pruebas](docs/TESTING.md).
+
+### Compilar el instalador
+
+Tras generar dist/WHISPRA.exe, compila scripts/installer.iss con el compilador ISCC de Inno Setup 6.7.4. Se genera dist/WHISPRA-Setup-0.2.0-win64.exe. El instalador descarga Python y FFmpeg desde versiones fijadas y verifica sus SHA-256; las dependencias de inferencia proceden de PyPI y PyTorch.
 
 ## Arquitectura
 

@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- Asistente de instalación para Windows con preparación automática de dependencias, accesos directos y desinstalación de la aplicación.
+
 - Interfaz de escritorio en grafito e índigo con icono propio, cola y lector lado a lado.
 - Vista por archivo con segmentos reales y texto final, selección y copia independiente de la exportación.
 - Selector de Rápido (turbo) y Pro (large-v3). TXT por defecto con SRT y VTT opcionales.

@@ -28,3 +28,4 @@ ffmpeg-path.txt
 *.txt
 !requirements.txt
 WHISPRA.spec
+!licenses/*.txt
