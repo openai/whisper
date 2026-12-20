@@ -24,14 +24,15 @@ class RecordingModel:
     is_multilingual = False
     num_languages = 99
 
-    def __init__(self):
+    def __init__(self, tokens=None):
         self.windows = []
+        self.tokens = tokens
 
     def decode(self, mel, options):
         self.windows.append(mel)
         tokenizer = get_tokenizer(False)
         return SimpleNamespace(
-            tokens=tokenizer.encode(" hello"),
+            tokens=self.tokens or tokenizer.encode(" hello"),
             temperature=0,
             avg_logprob=0,
             no_speech_prob=0,
@@ -54,6 +55,25 @@ def test_disjoint_clips_preserve_source_times():
     assert not torch.equal(first[:, :50], second[:, :50])
 
 
+@pytest.mark.parametrize("consecutive", [False, True])
+def test_clip_excludes_timestamps_in_padding(consecutive):
+    tokenizer = get_tokenizer(False)
+    start = tokenizer.timestamp_begin
+    tokens = [start, *tokenizer.encode(" hello"), start + 75]
+    if consecutive:
+        tokens.extend([start + 75, *tokenizer.encode(" padded"), start + 100])
+
+    result = transcribe(
+        RecordingModel(tokens),
+        AUDIO,
+        seek_clips=True,
+        clip_timestamps=[2, 3],
+        fp16=False,
+    )
+    assert result["text"] == " hello"
+    assert [(s["start"], s["end"]) for s in result["segments"]] == [(2, 3)]
+
+
 def test_clip_past_eof_uses_only_available_audio():
     result = transcribe(
         RecordingModel(), AUDIO, seek_clips=True, clip_timestamps=[9, 60], fp16=False
@@ -61,9 +81,26 @@ def test_clip_past_eof_uses_only_available_audio():
     assert 10 < result["segments"][0]["end"] < 12
 
 
-@pytest.mark.parametrize("timestamps", ["2", "3,2", "-1,1", "1,1", "70,71"])
+@pytest.mark.parametrize("seek_clips", [False, True])
+def test_later_empty_clip_keeps_finished_text(seek_clips):
+    model = RecordingModel()
+    result = transcribe(
+        model, AUDIO, seek_clips=seek_clips, clip_timestamps="1,2,70,71,4,5", fp16=False
+    )
+    assert result["text"] == " hello hello"
+    assert [s["start"] for s in result["segments"]] == [1, 4]
+    assert len(model.windows) == 2
+
+
+@pytest.mark.parametrize(
+    "timestamps", ["2", "3,2", "-1,1", "1,1", "70,71", "1,inf", "nan,5"]
+)
 def test_invalid_clips(timestamps):
     with pytest.raises(ValueError):
         transcribe(
-            RecordingModel(), AUDIO, seek_clips=True, clip_timestamps=timestamps, fp16=False
+            RecordingModel(),
+            AUDIO,
+            seek_clips=True,
+            clip_timestamps=timestamps,
+            fp16=False,
         )
