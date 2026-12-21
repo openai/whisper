@@ -245,6 +245,8 @@ class WriteVTT(SubtitlesWriter):
     ):
         print("WEBVTT\n", file=file)
         for start, end, text in self.iterate_result(result, options, **kwargs):
+            # WebVTT cue payloads must not contain "-->".
+            text = re.sub(r"-{2,}>", "->", text)
             print(f"{start} --> {end}\n{text}\n", file=file, flush=True)
 
 
