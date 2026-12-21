@@ -20,8 +20,15 @@ def test_seek_decodes_requested_samples():
 
 
 def test_submillisecond_seek():
-    samples = load_audio(AUDIO, start=1.00005, duration=0.25)
-    assert len(samples) == SAMPLE_RATE // 4
+    start_sample = SAMPLE_RATE * 3 // 2 + 1
+    samples = load_audio(AUDIO, start=start_sample / SAMPLE_RATE, duration=0.5)
+    assert len(samples) == SAMPLE_RATE // 2
+
+    # Rounding to milliseconds starts the clip one sample early at the same length.
+    # Resampling can change sample values, so compare the three adjacent alignments.
+    full = load_audio(AUDIO)
+    window = full[start_sample - 1 : start_sample + len(samples) + 1]
+    assert np.correlate(window, samples, mode="valid").argmax() == 1
 
 
 class RecordingModel:
