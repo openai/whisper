@@ -22,7 +22,13 @@ FRAMES_PER_SECOND = exact_div(SAMPLE_RATE, HOP_LENGTH)  # 10ms per audio frame
 TOKENS_PER_SECOND = exact_div(SAMPLE_RATE, N_SAMPLES_PER_TOKEN)  # 20ms per audio token
 
 
-def load_audio(file: str, sr: int = SAMPLE_RATE):
+def load_audio(
+    file: str,
+    sr: int = SAMPLE_RATE,
+    *,
+    start: float = 0,
+    duration: Optional[float] = None,
+):
     """
     Open an audio file and read as mono waveform, resampling as necessary
 
@@ -34,6 +40,12 @@ def load_audio(file: str, sr: int = SAMPLE_RATE):
     sr: int
         The sample rate to resample the audio if necessary
 
+    start: float
+        Seek to this time in seconds before decoding.
+
+    duration: Optional[float]
+        Decode at most this many seconds, or continue to the end of the file.
+
     Returns
     -------
     A NumPy array containing the audio waveform, in float32 dtype.
@@ -41,12 +53,17 @@ def load_audio(file: str, sr: int = SAMPLE_RATE):
 
     # This launches a subprocess to decode audio while down-mixing
     # and resampling as necessary.  Requires the ffmpeg CLI in PATH.
+    # Decode a short lead-in so the resampler has history at the clip boundary.
+    seek = max(0, start - 1)
     # fmt: off
     cmd = [
         "ffmpeg",
         "-nostdin",
         "-threads", "0",
+        *(["-ss", f"{seek:.6f}"] if seek else []),
         "-i", file,
+        *(["-ss", f"{start - seek:.6f}"] if start else []),
+        *(["-t", f"{duration:.6f}"] if duration is not None else []),
         "-f", "s16le",
         "-ac", "1",
         "-acodec", "pcm_s16le",
