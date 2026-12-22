@@ -486,6 +486,8 @@ class EnglishTextNormalizer:
             # contractions in titles/prefixes
             r"\bmr\b": "mister ",
             r"\bmrs\b": "missus ",
+            # Join 1 st, 21 st, etc. before expanding the title "St.".
+            r"\b(\d*1)(?<!11)\s+st\b(?!\.\s+\w)": r"\1st",
             r"\bst\b": "saint ",
             r"\bdr\b": "doctor ",
             r"\bprof\b": "professor ",
@@ -526,6 +528,8 @@ class EnglishTextNormalizer:
         self.standardize_spellings = EnglishSpellingNormalizer()
 
     def __call__(self, s: str):
+        # Preserve the title in "21 St Louis" before lowercasing loses that cue.
+        s = re.sub(r"\b(\d*1)(?<!11)\s+St(?=\s+[A-Z][a-z])", r"\1 saint", s)
         s = s.lower()
 
         s = re.sub(r"[<\[][^>\]]*[>\]]", "", s)  # remove words between brackets
