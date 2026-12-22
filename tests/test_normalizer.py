@@ -92,6 +92,7 @@ def test_spelling_normalizer():
 def test_text_normalizer():
     std = EnglishTextNormalizer()
     assert std("Let's") == "let us"
+    assert std("I shan't go.") == std("I shall not go.") == "i shall not go"
     assert std("he's like") == "he is like"
     assert std("she's been like") == "she has been like"
     assert std("10km") == "10 km"

@@ -470,6 +470,7 @@ class EnglishTextNormalizer:
         self.replacers = {
             # common contractions
             r"\bwon't\b": "will not",
+            r"\bshan't\b": "shall not",
             r"\bcan't\b": "can not",
             r"\blet's\b": "let us",
             r"\bain't\b": "aint",
