@@ -100,6 +100,8 @@ def test_text_normalizer():
     assert std("10mm") == "10 mm"
     assert std("RC232") == "rc 232"
     assert std("21 St. Louis") == "21 saint louis"
+    assert std("21 St Louis") == "21 saint louis"
+    assert std("the 21 st century") == "the 21st century"
     assert std("11 St Louis") == "11 saint louis"
     assert std("22 St Louis") == "22 saint louis"
 
