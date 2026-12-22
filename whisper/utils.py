@@ -1,7 +1,9 @@
 import json
 import os
 import re
+import stat
 import sys
+import tempfile
 import zlib
 from typing import Callable, List, Optional, TextIO
 
@@ -97,8 +99,28 @@ class ResultWriter:
             self.output_dir, audio_basename + "." + self.extension
         )
 
-        with open(output_path, "w", encoding="utf-8") as f:
-            self.write_result(result, file=f, options=options, **kwargs)
+        try:
+            target = os.lstat(output_path)
+        except FileNotFoundError:
+            target = None
+
+        # Keep writing through links and special files (e.g. named pipes).
+        if target and (not stat.S_ISREG(target.st_mode) or target.st_nlink > 1):
+            with open(output_path, "w", encoding="utf-8") as f:
+                self.write_result(result, file=f, options=options, **kwargs)
+            return
+
+        if target and not os.access(output_path, os.W_OK):
+            raise PermissionError(f"Cannot write to {output_path}")
+
+        # Publish only complete transcripts, even if a later segment fails.
+        with tempfile.TemporaryDirectory(dir=self.output_dir) as staging:
+            staged_path = os.path.join(staging, "transcript")
+            with open(staged_path, "w", encoding="utf-8") as f:
+                self.write_result(result, file=f, options=options, **kwargs)
+            if target:
+                os.chmod(staged_path, stat.S_IMODE(target.st_mode) & 0o777)
+            os.replace(staged_path, output_path)
 
     def write_result(
         self, result: dict, file: TextIO, options: Optional[dict] = None, **kwargs
