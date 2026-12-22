@@ -22,3 +22,13 @@ def test_get_start_and_end_with_words():
 def test_get_start_and_end_empty():
     assert get_start([]) is None
     assert get_end([]) is None
+
+
+def test_get_start_and_end_mixed_words():
+    segments = [
+        {"start": 1.0, "end": 3.0, "text": "intro"},
+        {"start": 3.0, "end": 5.0, "words": [{"start": 3.25, "end": 4.75}]},
+        {"start": 5.0, "end": 8.0, "text": "outro"},
+    ]
+    assert get_start(segments) == 3.25
+    assert get_end(segments) == 4.75
