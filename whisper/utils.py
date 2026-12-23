@@ -1,24 +1,30 @@
 import json
+import locale
 import os
 import re
 import sys
 import zlib
 from typing import Callable, List, Optional, TextIO
 
-system_encoding = sys.getdefaultencoding()
+def _get_stdout_encoding() -> str:
+    return (
+        getattr(sys.stdout, "encoding", None)
+        or locale.getpreferredencoding(False)
+        or "utf-8"
+    ).lower()
 
-if system_encoding != "utf-8":
 
-    def make_safe(string):
-        # replaces any character not representable using the system default encoding with an '?',
-        # avoiding UnicodeEncodeError (https://github.com/openai/whisper/discussions/729).
-        return string.encode(system_encoding, errors="replace").decode(system_encoding)
+system_encoding = _get_stdout_encoding()
 
-else:
 
-    def make_safe(string):
+def make_safe(string):
+    encoding = _get_stdout_encoding()
+    if encoding in ("utf-8", "utf8"):
         # utf-8 can encode any Unicode code point, so no need to do the round-trip encoding
         return string
+    # replaces any character not representable using the current stdout encoding with a '?',
+    # avoiding UnicodeEncodeError (https://github.com/openai/whisper/discussions/729).
+    return string.encode(encoding, errors="replace").decode(encoding)
 
 
 def exact_div(x, y):
