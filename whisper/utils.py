@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import re
 import sys
@@ -47,11 +48,18 @@ def compression_ratio(text) -> float:
     return len(text_bytes) / len(zlib.compress(text_bytes))
 
 
+def _round_milliseconds(seconds: float) -> int:
+    # Round ties up so consecutive half-millisecond boundaries stay distinct.
+    # Compare in seconds because 0.5005 * 1000 is just below 500.5.
+    ms = math.floor(seconds * 1000)
+    return ms + 1 if seconds >= (ms + 0.5) / 1000 else ms
+
+
 def format_timestamp(
     seconds: float, always_include_hours: bool = False, decimal_marker: str = "."
 ):
     assert seconds >= 0, "non-negative timestamp expected"
-    milliseconds = round(seconds * 1000.0)
+    milliseconds = _round_milliseconds(seconds)
 
     hours = milliseconds // 3_600_000
     milliseconds -= hours * 3_600_000
@@ -279,8 +287,8 @@ class WriteTSV(ResultWriter):
     ):
         print("start", "end", "text", sep="\t", file=file)
         for segment in result["segments"]:
-            print(round(1000 * segment["start"]), file=file, end="\t")
-            print(round(1000 * segment["end"]), file=file, end="\t")
+            print(_round_milliseconds(segment["start"]), file=file, end="\t")
+            print(_round_milliseconds(segment["end"]), file=file, end="\t")
             print(segment["text"].strip().replace("\t", " "), file=file, flush=True)
 
 
