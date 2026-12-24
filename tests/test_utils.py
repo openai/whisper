@@ -39,3 +39,19 @@ def test_timestamp_rounding():
     assert format_timestamp(0.500501) == "00:00.501"
     assert format_timestamp(59.9995) == "01:00.000"
     assert format_timestamp(3599.9995) == "01:00:00.000"
+
+
+@pytest.mark.parametrize(
+    "writer,marker",
+    [(WriteSRT, ","), (WriteVTT, ".")],
+)
+def test_highlighted_words_preserve_millisecond_gap_at_hour(writer, marker):
+    words = [
+        {"start": 3599.9, "end": 3599.9995, "word": "one"},
+        {"start": 3600.0005, "end": 3600.1, "word": " two"},
+    ]
+    result = {"segments": [{"start": 3599.9, "end": 3600.1, "words": words}]}
+    cues = list(writer(".").iterate_result(result, highlight_words=True))
+
+    assert len(cues) == 3
+    assert cues[1] == (f"01:00:00{marker}000", f"01:00:00{marker}001", "one two")
