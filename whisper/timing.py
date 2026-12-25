@@ -16,6 +16,66 @@ if TYPE_CHECKING:
     from .model import Whisper
 
 
+def _median7_values(x: torch.Tensor):
+    # A median-of-seven selection network on overlapping views. Only the fourth
+    # value is needed, so the unused ends of the network are omitted.
+    n = x.shape[-1] - 6
+    v0, v1, v2, v3, v4, v5, v6 = (x[..., i : i + n] for i in range(7))
+    v0, v6 = torch.minimum(v0, v6), torch.maximum(v0, v6)
+    v2, v3 = torch.minimum(v2, v3), torch.maximum(v2, v3)
+    v4, v5 = torch.minimum(v4, v5), torch.maximum(v4, v5)
+    v0, v2 = torch.minimum(v0, v2), torch.maximum(v0, v2)
+    v1, v4 = torch.minimum(v1, v4), torch.maximum(v1, v4)
+    v3, v6 = torch.minimum(v3, v6), torch.maximum(v3, v6)
+    v1 = torch.maximum(v0, v1)
+    v2, v5 = torch.minimum(v2, v5), torch.maximum(v2, v5)
+    v3, v4 = torch.minimum(v3, v4), torch.maximum(v3, v4)
+    v2 = torch.maximum(v1, v2)
+    v4 = torch.minimum(v4, v6)
+    v3 = torch.maximum(v2, v3)
+    v4 = torch.minimum(v4, v5)
+    v3 = torch.minimum(v3, v4)
+    return v3
+
+
+def _median7_cpu(x: torch.Tensor):
+    # A valid alignment standard deviation rules out NaNs, but retain the
+    # original sorting semantics defensively if the tensor contains them.
+    if torch.isnan(x.amin()):
+        return None
+
+    int_dtype = torch.int32 if x.dtype == torch.float32 else torch.int64
+    bits = x.view(int_dtype)
+    min_bits = bits.amin(dim=-1)
+    zero_rows = min_bits == torch.iinfo(int_dtype).min
+    count = int(zero_rows.count_nonzero())
+    if count == 0:
+        return _median7_values(x)
+
+    # Signed zero compares equal to positive zero. Only rows containing a
+    # negative zero can need the sort's original tie selection.
+    if count == zero_rows.numel():
+        if torch.all(min_bits == bits.amax(dim=-1)):
+            return x[..., 3:-3]
+        if not x.count_nonzero():
+            return None
+    if count * 4 <= zero_rows.numel():
+        result = _median7_values(x)
+        result[zero_rows] = x[zero_rows].unfold(-1, 7, 1).sort()[0][..., 3]
+        return result
+
+    # For a dense mixture, the numerical median is still exact; only a zero
+    # result can have ambiguous sign. Restore those windows with the same sort.
+    # Leave pathological mostly-negative-zero tensors on the original path.
+    if int((bits == torch.iinfo(int_dtype).min).count_nonzero()) * 5 > x.numel() * 3:
+        return None
+    result = _median7_values(x)
+    restore = (result == 0) & zero_rows[..., None]
+    if restore.any():
+        result[restore] = x.unfold(-1, 7, 1)[restore].sort()[0][..., 3]
+    return result
+
+
 def median_filter(x: torch.Tensor, filter_width: int):
     """Apply a median filter of width `filter_width` along the last dimension of `x`"""
     pad_width = filter_width // 2
@@ -52,6 +112,36 @@ def median_filter(x: torch.Tensor, filter_width: int):
         result = result[0, 0]
 
     return result
+
+
+def _alignment_median_filter(x: torch.Tensor, filter_width: int, std: torch.Tensor):
+    # Word alignment uses three-dimensional attention matrices. Keep the public
+    # median_filter (including other devices, shapes, and autograd) unchanged.
+    if (
+        filter_width != 7
+        or x.ndim != 3
+        or x.shape[-1] <= 3
+        or x.numel() < 16384
+        or x.device.type != "cpu"
+        or x.dtype not in (torch.float32, torch.float64)
+        or x.requires_grad
+        # Avoid repeated parallel launches with too little work per worker.
+        or x.numel() < 16384 * torch.get_num_threads()
+    ):
+        return median_filter(x, filter_width)
+
+    # An invalid normalization can produce NaNs or infinities. The already
+    # available standard deviations are much smaller than the attention tensor.
+    lo, hi = torch.aminmax(std)
+    if not (lo > 0 and torch.isfinite(hi)):
+        return median_filter(x, filter_width)
+
+    padded = F.pad(x, (3, 3, 0, 0), mode="reflect")
+    if padded.is_contiguous():
+        result = _median7_cpu(padded)
+        if result is not None:
+            return result
+    return padded.unfold(-1, 7, 1).sort()[0][..., 3]
 
 
 @numba.jit(nopython=True)
@@ -209,7 +299,7 @@ def find_alignment(
     weights = (weights * qk_scale).softmax(dim=-1)
     std, mean = torch.std_mean(weights, dim=-2, keepdim=True, unbiased=False)
     weights = (weights - mean) / std
-    weights = median_filter(weights, medfilt_width)
+    weights = _alignment_median_filter(weights, medfilt_width, std)
 
     matrix = weights.mean(axis=0)
     matrix = matrix[len(tokenizer.sot_sequence) : -1]
