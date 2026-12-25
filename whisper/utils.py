@@ -204,6 +204,9 @@ class SubtitlesWriter(ResultWriter):
                     for i, this_word in enumerate(subtitle):
                         start = self.format_timestamp(this_word["start"])
                         end = self.format_timestamp(this_word["end"])
+                        # Distinct word times can also round to the same millisecond.
+                        if start == end:
+                            continue
                         if last != start:
                             yield last, start, subtitle_text
 
