@@ -221,6 +221,8 @@ class SubtitlesWriter(ResultWriter):
                             ]
                         )
                         last = end
+                    if last != subtitle_end:
+                        yield last, subtitle_end, subtitle_text
                 else:
                     yield subtitle_start, subtitle_end, subtitle_text
         else:
