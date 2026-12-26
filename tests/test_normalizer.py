@@ -102,3 +102,9 @@ def test_text_normalizer():
         std("Mr. Park visited Assoc. Prof. Kim Jr.")
         == "mister park visited associate professor kim junior"
     )
+
+
+@pytest.mark.parametrize("annotation", ["[noise]", "<music>", "(applause)"])
+def test_english_annotation_preserves_word_boundary(annotation):
+    normalize = EnglishTextNormalizer()
+    assert normalize(f"hello{annotation}world") == normalize("hello world")
