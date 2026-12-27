@@ -1,10 +1,28 @@
+import numpy as np
 import pytest
 
 from whisper.normalizers import BasicTextNormalizer, EnglishTextNormalizer
+from whisper.normalizers.basic import remove_symbols, remove_symbols_and_diacritics
 from whisper.normalizers.english import (
     EnglishNumberNormalizer,
     EnglishSpellingNormalizer,
 )
+
+
+def test_keep_symbols_array():
+    keep = np.array(["#", "%"])
+    assert remove_symbols_and_diacritics("a#b%c!", keep=keep) == "a#b%c "
+
+
+@pytest.mark.parametrize("clean", [remove_symbols, remove_symbols_and_diacritics])
+def test_remove_symbols_input_types(clean):
+    class Text(str):
+        def translate(self, table):
+            raise AssertionError("unexpected translate call")
+
+    assert clean(Text("hi!")) == "hi "
+    with pytest.raises(TypeError):
+        clean(b"hi!")
 
 
 @pytest.mark.parametrize("remove_diacritics", [False, True])

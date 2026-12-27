@@ -34,7 +34,7 @@ def remove_symbols_and_diacritics(s: str, keep=""):
     Replace any other markers, symbols, and punctuations with a space,
     and drop any diacritics (category 'Mn' and some manual mappings)
     """
-    if keep == "" and s.isascii():
+    if type(keep) is str and not keep and type(s) is str and s.isascii():
         return s.translate(_ASCII_SYMBOLS)
 
     return "".join(
@@ -59,7 +59,7 @@ def remove_symbols(s: str):
     """
     Replace any other markers, symbols, punctuations with a space, keeping diacritics
     """
-    if s.isascii():
+    if type(s) is str and s.isascii():
         return s.translate(_ASCII_SYMBOLS)
 
     return "".join(
