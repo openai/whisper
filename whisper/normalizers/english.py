@@ -243,6 +243,13 @@ class EnglishNumberNormalizer:
             elif current in self.ones_suffixed:
                 # ordinal or cardinal; yield the number right away
                 ones, suffix = self.ones_suffixed[current]
+                if (
+                    value is not None
+                    and current in self.ones_ordinal
+                    and (prev in self.ones or prev[-1].isdigit())
+                ):
+                    # "one second" or "5 second" is two numbers, unlike "thirty second"
+                    yield output(value)
                 if value is None:
                     yield output(str(ones) + suffix)
                 elif isinstance(value, str) or prev in self.ones:
