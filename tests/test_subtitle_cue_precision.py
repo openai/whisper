@@ -34,6 +34,47 @@ def test_positive_cue_survives_millisecond_rounding(
 
 
 @pytest.mark.parametrize("writer", [WriteSRT, WriteVTT])
+@pytest.mark.parametrize("word_timestamps", [False, True])
+@pytest.mark.parametrize(
+    "second_start,rounded_second_start",
+    [
+        pytest.param(1.0002, 1.0, id="touching"),
+        pytest.param(1.00035, 1.0, id="gap-rounds-to-same-ms"),
+        pytest.param(1.0006, 1.001, id="gap-rounds-to-next-ms"),
+    ],
+)
+def test_extending_a_cue_keeps_the_next_cue_start(
+    tmp_path, writer, word_timestamps, second_start, rounded_second_start
+):
+    segments = [
+        {"start": 1.0001, "end": 1.0002, "text": "first cue"},
+        {"start": second_start, "end": 1.0022, "text": "second cue"},
+    ]
+    if word_timestamps:
+        for segment in segments:
+            start, end = segment["start"], segment["end"]
+            first_word, last_word = segment["text"].split()
+            middle = (start + end) / 2
+            segment["words"] = [
+                {"start": start, "end": middle, "word": first_word},
+                {"start": middle, "end": end, "word": f" {last_word}"},
+            ]
+
+    stream = StringIO()
+    instance = writer(str(tmp_path))
+    instance.write_result({"segments": segments}, stream)
+    lines = stream.getvalue().splitlines()
+    cues = [(line, lines[i + 1]) for i, line in enumerate(lines) if " --> " in line]
+    stamp = instance.format_timestamp
+
+    # Extending the first cue overlaps the next one by 1 ms if their starts coincide.
+    assert cues == [
+        (f"{stamp(1.0)} --> {stamp(1.001)}", "first cue"),
+        (f"{stamp(rounded_second_start)} --> {stamp(1.002)}", "second cue"),
+    ]
+
+
+@pytest.mark.parametrize("writer", [WriteSRT, WriteVTT])
 def test_other_cue_timings_keep_their_rounding(tmp_path, writer):
     instance = writer(str(tmp_path))
     for start, end in ((0.0005, 0.0015), (2.0, 2.0), (59.998, 60.0)):
