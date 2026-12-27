@@ -195,11 +195,11 @@ class SubtitlesWriter(ResultWriter):
 
         if len(result["segments"]) > 0 and "words" in result["segments"][0]:
             for subtitle in iterate_subtitles():
-                subtitle_start = self.format_timestamp(subtitle[0]["start"])
-                subtitle_end = self.format_timestamp(subtitle[-1]["end"])
+                start_seconds = subtitle[0]["start"]
+                end_seconds = subtitle[-1]["end"]
                 subtitle_text = "".join([word["word"] for word in subtitle])
                 if highlight_words:
-                    last = subtitle_start
+                    last = self.format_timestamp(start_seconds)
                     all_words = [timing["word"] for timing in subtitle]
                     for i, this_word in enumerate(subtitle):
                         start = self.format_timestamp(this_word["start"])
@@ -219,13 +219,21 @@ class SubtitlesWriter(ResultWriter):
                         )
                         last = end
                 else:
-                    yield subtitle_start, subtitle_end, subtitle_text
+                    start, end = self._format_cue_times(start_seconds, end_seconds)
+                    yield start, end, subtitle_text
         else:
             for segment in result["segments"]:
-                segment_start = self.format_timestamp(segment["start"])
-                segment_end = self.format_timestamp(segment["end"])
+                start, end = self._format_cue_times(segment["start"], segment["end"])
                 segment_text = segment["text"].strip().replace("-->", "->")
-                yield segment_start, segment_end, segment_text
+                yield start, end, segment_text
+
+    def _format_cue_times(self, start_seconds: float, end_seconds: float):
+        start = self.format_timestamp(start_seconds)
+        end = self.format_timestamp(end_seconds)
+        if end_seconds > start_seconds and start == end:
+            # Preserve positive durations when both endpoints round to one millisecond.
+            end = self.format_timestamp((round(start_seconds * 1000.0) + 1) / 1000.0)
+        return start, end
 
     def format_timestamp(self, seconds: float):
         return format_timestamp(
