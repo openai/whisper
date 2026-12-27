@@ -6,23 +6,31 @@ from whisper.utils import WriteSRT, WriteVTT
 
 
 @pytest.mark.parametrize(
-    "writer,expected",
+    "writer,start,end,expected",
     [
-        (WriteSRT, "00:00:00,002 --> 00:00:00,003"),
-        (WriteVTT, "00:00.002 --> 00:00.003"),
+        (WriteSRT, 0.0015, 0.0025, "00:00:00,002 --> 00:00:00,003"),
+        (WriteVTT, 0.0015, 0.0025, "00:00.002 --> 00:00.003"),
+        (WriteSRT, 3599.9991, 3599.9994, "00:59:59,999 --> 01:00:00,000"),
+        (WriteVTT, 3599.9991, 3599.9994, "59:59.999 --> 01:00:00.000"),
     ],
 )
 @pytest.mark.parametrize("word_timestamps", [False, True])
 def test_positive_cue_survives_millisecond_rounding(
-    tmp_path, writer, expected, word_timestamps
+    tmp_path, writer, start, end, expected, word_timestamps
 ):
-    segment = {"start": 0.0015, "end": 0.0025, "text": "test cue"}
+    segment = {"start": start, "end": end, "text": "test cue"}
     if word_timestamps:
-        segment["words"] = [{"start": 0.0015, "end": 0.0025, "word": "test cue"}]
+        split = (start + end) / 2
+        segment["words"] = [
+            {"start": start, "end": split, "word": "test"},
+            {"start": split, "end": end, "word": " cue"},
+        ]
     stream = StringIO()
     instance = writer(str(tmp_path))
     instance.write_result({"segments": [segment]}, stream)
-    assert expected in stream.getvalue()
+    rendered = stream.getvalue()
+    assert expected in rendered
+    assert "test cue" in rendered
 
 
 @pytest.mark.parametrize("writer", [WriteSRT, WriteVTT])
