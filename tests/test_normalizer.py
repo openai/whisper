@@ -1,10 +1,43 @@
+import numpy as np
 import pytest
 
-from whisper.normalizers import EnglishTextNormalizer
+from whisper.normalizers import BasicTextNormalizer, EnglishTextNormalizer
+from whisper.normalizers.basic import remove_symbols, remove_symbols_and_diacritics
 from whisper.normalizers.english import (
     EnglishNumberNormalizer,
     EnglishSpellingNormalizer,
 )
+
+
+def test_keep_symbols_array():
+    keep = np.array(["#", "%"])
+    assert remove_symbols_and_diacritics("a#b%c!", keep=keep) == "a#b%c "
+
+
+@pytest.mark.parametrize("clean", [remove_symbols, remove_symbols_and_diacritics])
+def test_remove_symbols_input_types(clean):
+    class Text(str):
+        def translate(self, table):
+            raise AssertionError("unexpected translate call")
+
+    assert clean(Text("hi!")) == "hi "
+    with pytest.raises(TypeError):
+        clean(b"hi!")
+
+
+@pytest.mark.parametrize("remove_diacritics", [False, True])
+def test_basic_normalizer_ascii(remove_diacritics):
+    normalize = BasicTextNormalizer(remove_diacritics=remove_diacritics)
+    assert normalize("Hi_there!\t$12.50 + 3%") == "hi there 12 50 3 "
+    assert normalize("") == ""
+
+
+@pytest.mark.parametrize(
+    "remove_diacritics, expected", [(False, "café"), (True, "cafe")]
+)
+def test_basic_normalizer_unicode(remove_diacritics, expected):
+    normalize = BasicTextNormalizer(remove_diacritics=remove_diacritics)
+    assert normalize("ＣＡＦÉ") == expected
 
 
 @pytest.mark.parametrize("std", [EnglishNumberNormalizer(), EnglishTextNormalizer()])
