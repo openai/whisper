@@ -1,7 +1,12 @@
 import re
+import string
 import unicodedata
 
 import regex
+
+# ASCII is unchanged by NFKC and NFKD, and its symbols and punctuation
+# are exactly the characters in string.punctuation.
+_ASCII_SYMBOLS = dict.fromkeys(map(ord, string.punctuation), " ")
 
 # non-ASCII letters that are not separated by "NFKD" normalization
 ADDITIONAL_DIACRITICS = {
@@ -29,6 +34,9 @@ def remove_symbols_and_diacritics(s: str, keep=""):
     Replace any other markers, symbols, and punctuations with a space,
     and drop any diacritics (category 'Mn' and some manual mappings)
     """
+    if keep == "" and s.isascii():
+        return s.translate(_ASCII_SYMBOLS)
+
     return "".join(
         (
             c
@@ -51,6 +59,9 @@ def remove_symbols(s: str):
     """
     Replace any other markers, symbols, punctuations with a space, keeping diacritics
     """
+    if s.isascii():
+        return s.translate(_ASCII_SYMBOLS)
+
     return "".join(
         " " if unicodedata.category(c)[0] in "MSP" else c
         for c in unicodedata.normalize("NFKC", s)
