@@ -56,18 +56,13 @@ def detect_language(
     x = torch.tensor([[tokenizer.sot]] * n_audio).to(mel.device)  # [n_audio, 1]
     logits = model.logits(x, mel)[:, 0]
 
-    # collect detected languages; suppress all non-language tokens
-    mask = torch.ones(logits.shape[-1], dtype=torch.bool)
-    mask[list(tokenizer.all_language_tokens)] = False
-    logits[:, mask] = -np.inf
-    language_tokens = logits.argmax(dim=-1)
-    language_token_probs = logits.softmax(dim=-1).cpu()
+    # Only language tokens participate in the softmax and the transfer to CPU.
+    language_ids = torch.tensor(tokenizer.all_language_tokens, device=logits.device)
+    language_logits = logits.index_select(-1, language_ids)
+    language_tokens = language_ids[language_logits.argmax(dim=-1)]
     language_probs = [
-        {
-            c: language_token_probs[i, j].item()
-            for j, c in zip(tokenizer.all_language_tokens, tokenizer.all_language_codes)
-        }
-        for i in range(n_audio)
+        dict(zip(tokenizer.all_language_codes, probs))
+        for probs in language_logits.softmax(dim=-1).tolist()
     ]
 
     if single:
