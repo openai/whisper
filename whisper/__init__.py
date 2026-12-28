@@ -1,6 +1,7 @@
 import hashlib
 import io
 import os
+import tempfile
 import urllib
 import warnings
 from typing import List, Optional, Union
@@ -70,27 +71,41 @@ def _download(url: str, root: str, in_memory: bool) -> Union[bytes, str]:
                 f"{download_target} exists, but the SHA256 checksum does not match; re-downloading the file"
             )
 
-    with urllib.request.urlopen(url) as source, open(download_target, "wb") as output:
-        with tqdm(
-            total=int(source.info().get("Content-Length")),
-            ncols=80,
-            unit="iB",
-            unit_scale=True,
-            unit_divisor=1024,
-        ) as loop:
-            while True:
-                buffer = source.read(8192)
-                if not buffer:
-                    break
+    # Download to a temporary file in the same directory and only move it
+    # into place once the checksum verifies, so an interrupted or failed
+    # download never leaves a partial file at the target path (and never
+    # clobbers an existing file before its replacement is known good).
+    fd, temp_target = tempfile.mkstemp(dir=root, prefix=".download-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as output, urllib.request.urlopen(url) as source:
+            content_length = source.info().get("Content-Length")
+            with tqdm(
+                total=int(content_length) if content_length else None,
+                ncols=80,
+                unit="iB",
+                unit_scale=True,
+                unit_divisor=1024,
+            ) as loop:
+                while True:
+                    buffer = source.read(8192)
+                    if not buffer:
+                        break
 
-                output.write(buffer)
-                loop.update(len(buffer))
+                    output.write(buffer)
+                    loop.update(len(buffer))
 
-    model_bytes = open(download_target, "rb").read()
-    if hashlib.sha256(model_bytes).hexdigest() != expected_sha256:
-        raise RuntimeError(
-            "Model has been downloaded but the SHA256 checksum does not not match. Please retry loading the model."
-        )
+        with open(temp_target, "rb") as f:
+            model_bytes = f.read()
+        if hashlib.sha256(model_bytes).hexdigest() != expected_sha256:
+            raise RuntimeError(
+                "Model has been downloaded but the SHA256 checksum does not not match. Please retry loading the model."
+            )
+
+        os.replace(temp_target, download_target)
+    except BaseException:
+        if os.path.exists(temp_target):
+            os.remove(temp_target)
+        raise
 
     return model_bytes if in_memory else download_target
 
