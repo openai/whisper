@@ -570,6 +570,28 @@ class DecodingTask:
             )
 
     def _verify_options(self, options: DecodingOptions) -> DecodingOptions:
+        for name in ("beam_size", "best_of", "sample_len"):
+            value = getattr(options, name)
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, int) or value <= 0
+            ):
+                raise ValueError(f"{name} should be a positive integer, got {value!r}")
+        if options.patience is not None and not options.patience > 0:
+            raise ValueError(
+                f"patience should be a positive number, got {options.patience!r}"
+            )
+        if not options.temperature >= 0:
+            raise ValueError(
+                f"temperature should be non-negative, got {options.temperature!r}"
+            )
+        if (
+            options.max_initial_timestamp is not None
+            and not options.max_initial_timestamp >= 0
+        ):
+            raise ValueError(
+                "max_initial_timestamp should be non-negative, "
+                f"got {options.max_initial_timestamp!r}"
+            )
         if options.beam_size is not None and options.best_of is not None:
             raise ValueError("beam_size and best_of can't be given together")
         if options.temperature == 0:
@@ -616,7 +638,31 @@ class DecodingTask:
         suppress_tokens = self.options.suppress_tokens
 
         if isinstance(suppress_tokens, str):
-            suppress_tokens = [int(t) for t in suppress_tokens.split(",")]
+            parts = suppress_tokens.split(",")
+            if any(not part.strip() for part in parts):
+                raise ValueError(
+                    "suppress_tokens should be a comma-separated list of "
+                    f"token ids, got {suppress_tokens!r}"
+                )
+            try:
+                suppress_tokens = [int(part) for part in parts]
+            except ValueError:
+                raise ValueError(
+                    "suppress_tokens should be a comma-separated list of "
+                    f"token ids, got {suppress_tokens!r}"
+                ) from None
+
+        for token in suppress_tokens:
+            if isinstance(token, bool) or not isinstance(token, int):
+                raise ValueError(
+                    f"suppress_tokens should contain token ids, got {token!r}"
+                )
+            # -1 is the documented marker for the non-speech token set
+            if token != -1 and not 0 <= token < self.model.dims.n_vocab:
+                raise ValueError(
+                    f"suppress_tokens contains an out-of-range token id: {token} "
+                    f"(vocabulary size is {self.model.dims.n_vocab})"
+                )
 
         if -1 in suppress_tokens:
             suppress_tokens = [t for t in suppress_tokens if t >= 0]
