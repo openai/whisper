@@ -16,6 +16,9 @@ if TYPE_CHECKING:
     from .model import Whisper
 
 
+DEFAULT_APPEND_PUNCTUATIONS = "\"'.。,，!！?？:：”)]}、।॥"
+
+
 def median_filter(x: torch.Tensor, filter_width: int):
     """Apply a median filter of width `filter_width` along the last dimension of `x`"""
     pad_width = filter_width // 2
@@ -265,7 +268,9 @@ def merge_punctuations(alignment: List[WordTiming], prepended: str, appended: st
     while j < len(alignment):
         previous = alignment[i]
         following = alignment[j]
-        if not previous.word.endswith(" ") and following.word in appended:
+        # Keep the original spacing in the transcript when matching punctuation.
+        mark = following.word.lstrip(" ") or following.word
+        if not previous.word.endswith(" ") and mark in appended:
             # append it to the previous word
             previous.word = previous.word + following.word
             previous.tokens = previous.tokens + following.tokens
@@ -284,7 +289,7 @@ def add_word_timestamps(
     mel: torch.Tensor,
     num_frames: int,
     prepend_punctuations: str = "\"'“¿([{-",
-    append_punctuations: str = "\"'.。,，!！?？:：”)]}、",
+    append_punctuations: str = DEFAULT_APPEND_PUNCTUATIONS,
     last_speech_timestamp: float,
     **kwargs,
 ):
