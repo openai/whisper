@@ -8,6 +8,8 @@ from more_itertools import windowed
 
 from .basic import remove_symbols_and_diacritics
 
+_DECIMAL_NUMBER = re.compile(r"^\d+(\.\d+)?$")
+
 
 class EnglishNumberNormalizer:
     """
@@ -190,10 +192,9 @@ class EnglishNumberNormalizer:
                 skip = False
                 continue
 
-            next_is_numeric = next is not None and re.match(r"^\d+(\.\d+)?$", next)
             has_prefix = current[0] in self.prefixes
             current_without_prefix = current[1:] if has_prefix else current
-            if re.match(r"^\d+(\.\d+)?$", current_without_prefix):
+            if _DECIMAL_NUMBER.match(current_without_prefix):
                 # arabic numbers (potentially with signs and fractions)
                 f = to_fraction(current_without_prefix)
                 assert f is not None
@@ -324,7 +325,9 @@ class EnglishNumberNormalizer:
                 if value is not None:
                     yield output(value)
 
-                if next in self.words or next_is_numeric:
+                if next in self.words or (
+                    next is not None and _DECIMAL_NUMBER.match(next)
+                ):
                     prefix = self.preceding_prefixers[current]
                 else:
                     yield output(current)
@@ -351,6 +354,7 @@ class EnglishNumberNormalizer:
                 else:
                     yield output(current)
             elif current in self.specials:
+                next_is_numeric = next is not None and _DECIMAL_NUMBER.match(next)
                 if next not in self.words and not next_is_numeric:
                     # apply special handling only if the next word can be numeric
                     if value is not None:
