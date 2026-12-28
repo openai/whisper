@@ -102,3 +102,18 @@ def test_text_normalizer():
         std("Mr. Park visited Assoc. Prof. Kim Jr.")
         == "mister park visited associate professor kim junior"
     )
+    assert std("Mr's got sent to St. Louis.") == "mister has got sent to saint louis"
+    assert std("Drake met dr") == "drake met doctor"
+
+
+def test_custom_title_replacer():
+    std = EnglishTextNormalizer()
+    std.replacers[r"\bmr\b"] = "coach "
+    assert std("Mr. Park visited Dr. Lee.") == "coach park visited doctor lee"
+
+    def replace_and_change_next_title(_):
+        std.replacers[r"\bdr\b"] = "professor "
+        return "coach "
+
+    std.replacers[r"\bmr\b"] = replace_and_change_next_title
+    assert std("Mr. Park visited Dr. Lee.") == "coach park visited professor lee"

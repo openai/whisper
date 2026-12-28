@@ -464,6 +464,58 @@ class EnglishSpellingNormalizer:
         return " ".join(self.mapping.get(word, word) for word in s.split())
 
 
+_TITLE_EXPANSIONS = {
+    "mr": "mister",
+    "mrs": "missus",
+    "st": "saint",
+    "dr": "doctor",
+    "prof": "professor",
+    "capt": "captain",
+    "gov": "governor",
+    "ald": "alderman",
+    "gen": "general",
+    "sen": "senator",
+    "rep": "representative",
+    "pres": "president",
+    "rev": "reverend",
+    "hon": "honorable",
+    "asst": "assistant",
+    "assoc": "associate",
+    "lt": "lieutenant",
+    "col": "colonel",
+    "jr": "junior",
+    "sr": "senior",
+    "esq": "esquire",
+}
+_TITLE_REPLACERS = [
+    (rf"\b{title}\b", expanded + " ") for title, expanded in _TITLE_EXPANSIONS.items()
+]
+_TITLE_PATTERN = r"\b(?:" + "|".join(_TITLE_EXPANSIONS) + r")\b"
+
+
+def _expand_title(match: Match[str]) -> str:
+    return _TITLE_EXPANSIONS[match.group()] + " "
+
+
+def _batch_title_replacers(replacers):
+    if type(replacers) is not dict or any(
+        type(pattern) is not str or type(replacement) is not str
+        for pattern, replacement in replacers.items()
+    ):
+        return replacers.items()
+
+    rules = list(replacers.items())
+    for index, (pattern, _) in enumerate(rules):
+        if pattern == _TITLE_REPLACERS[0][0]:
+            end = index + len(_TITLE_REPLACERS)
+            # Caller changes to the title rules or their order use the original path.
+            if rules[index:end] == _TITLE_REPLACERS:
+                rules[index:end] = [(_TITLE_PATTERN, _expand_title)]
+                return rules
+            break
+    return replacers.items()
+
+
 class EnglishTextNormalizer:
     def __init__(self):
         self.ignore_patterns = r"\b(hmm|mm|mhm|mmm|uh|um)\b"
@@ -484,27 +536,7 @@ class EnglishTextNormalizer:
             r"\bshoulda\b": "should have",
             r"\bma'am\b": "madam",
             # contractions in titles/prefixes
-            r"\bmr\b": "mister ",
-            r"\bmrs\b": "missus ",
-            r"\bst\b": "saint ",
-            r"\bdr\b": "doctor ",
-            r"\bprof\b": "professor ",
-            r"\bcapt\b": "captain ",
-            r"\bgov\b": "governor ",
-            r"\bald\b": "alderman ",
-            r"\bgen\b": "general ",
-            r"\bsen\b": "senator ",
-            r"\brep\b": "representative ",
-            r"\bpres\b": "president ",
-            r"\brev\b": "reverend ",
-            r"\bhon\b": "honorable ",
-            r"\basst\b": "assistant ",
-            r"\bassoc\b": "associate ",
-            r"\blt\b": "lieutenant ",
-            r"\bcol\b": "colonel ",
-            r"\bjr\b": "junior ",
-            r"\bsr\b": "senior ",
-            r"\besq\b": "esquire ",
+            **dict(_TITLE_REPLACERS),
             # prefect tenses, ideally it should be any past participles, but it's harder..
             r"'d been\b": " had been",
             r"'s been\b": " has been",
@@ -533,7 +565,7 @@ class EnglishTextNormalizer:
         s = re.sub(self.ignore_patterns, "", s)
         s = re.sub(r"\s+'", "'", s)  # when there's a space before an apostrophe
 
-        for pattern, replacement in self.replacers.items():
+        for pattern, replacement in _batch_title_replacers(self.replacers):
             s = re.sub(pattern, replacement, s)
 
         s = re.sub(r"(\d),(\d)", r"\1\2", s)  # remove commas between digits
