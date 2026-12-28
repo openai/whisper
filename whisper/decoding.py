@@ -152,7 +152,13 @@ class PyTorchInference(Inference):
         value_modules = [block.attn.value for block in self.model.decoder.blocks]
         self.kv_modules = key_modules + value_modules
 
-    def logits(self, tokens: Tensor, audio_features: Tensor) -> Tensor:
+    def logits(
+        self,
+        tokens: Tensor,
+        audio_features: Tensor,
+        *,
+        output_positions: Optional[Tuple[int, int]] = None,
+    ) -> Tensor:
         if not self.kv_cache:
             self.kv_cache, self.hooks = self.model.install_kv_cache_hooks()
 
@@ -160,6 +166,13 @@ class PyTorchInference(Inference):
             # only need to use the last token except in the first forward pass
             tokens = tokens[:, -1:]
 
+        if output_positions is not None:
+            return self.model.decoder(
+                tokens,
+                audio_features,
+                kv_cache=self.kv_cache,
+                output_positions=output_positions,
+            )
         return self.model.decoder(tokens, audio_features, kv_cache=self.kv_cache)
 
     def cleanup_caching(self):
@@ -682,14 +695,30 @@ class DecodingTask:
         sum_logprobs: Tensor = torch.zeros(n_batch, device=audio_features.device)
         no_speech_probs = [np.nan] * n_batch
 
+        sot_index = self.sot_index
+        project_prompt_positions = False
+        if sot_index > 0 and type(self.inference) is PyTorchInference:
+            from .model import TextDecoder
+
+            project_prompt_positions = type(self.model.decoder) is TextDecoder
+
         try:
             for i in range(self.sample_len):
-                logits = self.inference.logits(tokens, audio_features)
+                if i == 0 and project_prompt_positions:
+                    # Sampling only reads the start-of-transcript and final logits.
+                    logits = self.inference.logits(
+                        tokens,
+                        audio_features,
+                        output_positions=(sot_index, tokens.shape[-1] - 1),
+                    )
+                    sot_index = 0
+                else:
+                    logits = self.inference.logits(tokens, audio_features)
 
                 if (
                     i == 0 and self.tokenizer.no_speech is not None
                 ):  # save no_speech_probs
-                    probs_at_sot = logits[:, self.sot_index].float().softmax(dim=-1)
+                    probs_at_sot = logits[:, sot_index].float().softmax(dim=-1)
                     no_speech_probs = probs_at_sot[:, self.tokenizer.no_speech].tolist()
 
                 # now we need to consider the logits at the last token only

@@ -231,12 +231,21 @@ class TextDecoder(nn.Module):
         mask = torch.empty(n_ctx, n_ctx).fill_(-np.inf).triu_(1)
         self.register_buffer("mask", mask, persistent=False)
 
-    def forward(self, x: Tensor, xa: Tensor, kv_cache: Optional[dict] = None):
+    def forward(
+        self,
+        x: Tensor,
+        xa: Tensor,
+        kv_cache: Optional[dict] = None,
+        *,
+        output_positions: Optional[Tuple[int, int]] = None,
+    ):
         """
         x : torch.LongTensor, shape = (batch_size, <= n_ctx)
             the text tokens
         xa : torch.Tensor, shape = (batch_size, n_audio_ctx, n_audio_state)
             the encoded audio features to be attended on
+        output_positions : pair of non-negative indices, optional
+            select which positions to project to vocabulary logits
         """
         offset = next(iter(kv_cache.values())).shape[1] if kv_cache else 0
         x = (
@@ -248,6 +257,11 @@ class TextDecoder(nn.Module):
         for block in self.blocks:
             x = block(x, xa, mask=self.mask, kv_cache=kv_cache)
 
+        if output_positions is not None:
+            positions = torch.tensor(
+                output_positions, dtype=torch.long, device=x.device
+            )
+            x = x.index_select(1, positions)
         x = self.ln(x)
         logits = (
             x @ torch.transpose(self.token_embedding.weight.to(x.dtype), 0, 1)

@@ -4,7 +4,21 @@ import pytest
 import torch
 
 import whisper
+from whisper.model import TextDecoder
 from whisper.tokenizer import get_tokenizer
+
+
+def test_decoder_logit_positions():
+    decoder = TextDecoder(n_vocab=32, n_ctx=8, n_state=8, n_head=2, n_layer=1)
+    tokens = torch.tensor([[1, 2, 3, 4], [4, 3, 2, 1]])
+    audio_features = torch.zeros((2, 6, 8))
+
+    with torch.no_grad():
+        decoder.positional_embedding.zero_()
+        logits = decoder(tokens, audio_features)
+        selected = decoder(tokens, audio_features, output_positions=(2, 3))
+
+    assert torch.allclose(selected, logits[:, [2, -1]], atol=1e-6)
 
 
 @pytest.mark.parametrize("model_name", whisper.available_models())
