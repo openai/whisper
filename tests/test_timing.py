@@ -3,7 +3,15 @@ import pytest
 import scipy.ndimage
 import torch
 
-from whisper.timing import dtw_cpu, dtw_cuda, median_filter
+from whisper.timing import (
+    DEFAULT_APPEND_PUNCTUATIONS,
+    WordTiming,
+    dtw_cpu,
+    dtw_cuda,
+    median_filter,
+    merge_punctuations,
+)
+from whisper.tokenizer import get_tokenizer
 
 sizes = [
     (10, 20),
@@ -94,3 +102,23 @@ def test_median_filter_equivalence(shape):
         filtered_gpu = median_filter(x.cuda(), filter_width).cpu()
 
         assert np.allclose(filtered_cpu, filtered_gpu)
+
+
+@pytest.mark.parametrize("mark", ["।", "॥"])
+def test_spaced_danda_word_timestamps(mark):
+    tokenizer = get_tokenizer(multilingual=True, language="hi")
+    text = f" वह आया {mark}"
+    tokens = tokenizer.encode(text)
+    words, groups = tokenizer.split_to_word_tokens(tokens)
+    alignment = [
+        WordTiming(word, group, i * 0.2, (i + 1) * 0.2, 1.0)
+        for i, (word, group) in enumerate(zip(words, groups))
+    ]
+
+    merge_punctuations(alignment, prepended="", appended=".")
+    assert [w.word for w in alignment] == words
+
+    merge_punctuations(alignment, prepended="", appended=DEFAULT_APPEND_PUNCTUATIONS)
+    assert [w.word for w in alignment if w.word] == [" वह", f" आया {mark}"]
+    assert alignment[1].end == 0.4
+    assert [t for word in alignment for t in word.tokens] == tokens
