@@ -38,6 +38,11 @@ def test_number_normalizer(std):
 
     assert std("july third twenty twenty") == "july 3rd 2020"
     assert std("august twenty sixth twenty twenty one") == "august 26th 2021"
+    assert std("one hundred and 20 dollars") == "$120"
+    assert std("three hundred and 5") == "305"
+    assert std("one hundred and 99") == "199"
+    assert std("one hundred and 200") == "100 200"
+    assert std("one hundred and 05") == "100 5"
     assert std("3 14") == "3 14"
     assert std("3.14") == "3.14"
     assert std("3 point 2") == "3.2"
