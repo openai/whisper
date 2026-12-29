@@ -249,7 +249,11 @@ def merge_punctuations(alignment: List[WordTiming], prepended: str, appended: st
     while i >= 0:
         previous = alignment[i]
         following = alignment[j]
-        if previous.word.startswith(" ") and previous.word.strip() in prepended:
+        # Only ambiguous marks such as straight quotes need a leading space.
+        mark = previous.word.strip()
+        if mark in prepended and (
+            mark not in appended or previous.word.startswith(" ")
+        ):
             # prepend it to the following word
             following.word = previous.word + following.word
             following.tokens = previous.tokens + following.tokens
