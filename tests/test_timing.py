@@ -3,7 +3,14 @@ import pytest
 import scipy.ndimage
 import torch
 
-from whisper.timing import dtw_cpu, dtw_cuda, median_filter
+from whisper.timing import (
+    WordTiming,
+    dtw_cpu,
+    dtw_cuda,
+    median_filter,
+    merge_punctuations,
+)
+from whisper.tokenizer import get_tokenizer
 
 sizes = [
     (10, 20),
@@ -94,3 +101,26 @@ def test_median_filter_equivalence(shape):
         filtered_gpu = median_filter(x.cuda(), filter_width).cpu()
 
         assert np.allclose(filtered_cpu, filtered_gpu)
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("他说：“你好”", ["他", "说：", "“你好”"]),
+        ('你好"世界', ['你好"', "世界"]),
+        ('你好 "世界', ["你好", ' "世界']),
+    ],
+)
+def test_merge_punctuations(text, expected):
+    tokenizer = get_tokenizer(multilingual=True, language="zh")
+    tokens = tokenizer.encode(text)
+    words, word_tokens = tokenizer.split_to_word_tokens(tokens)
+    alignment = [
+        WordTiming(word, ids, i, i + 1, 1.0)
+        for i, (word, ids) in enumerate(zip(words, word_tokens))
+    ]
+
+    merge_punctuations(alignment, prepended='"“', appended='"”：')
+
+    assert [timing.word for timing in alignment if timing.word] == expected
+    assert [token for timing in alignment for token in timing.tokens] == tokens
