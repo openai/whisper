@@ -52,6 +52,20 @@ def test_dtw(N: int, M: int):
     assert np.allclose(trace, dtw_trace)
 
 
+@pytest.mark.parametrize(
+    "shape, expected",
+    [
+        ((1, 4), [[0, 0, 0, 0], [0, 1, 2, 3]]),
+        ((4, 1), [[0, 1, 2, 3], [0, 0, 0, 0]]),
+        ((3, 4), [[0, 1, 2, 2, 2, 2], [0, 0, 0, 1, 2, 3]]),
+    ],
+)
+def test_dtw_cpu_tied_costs(shape, expected):
+    # Equal costs follow the left predecessor until the first column.
+    path = dtw_cpu(np.zeros(shape, dtype=np.float64))
+    np.testing.assert_array_equal(path, expected)
+
+
 @pytest.mark.requires_cuda
 @pytest.mark.parametrize("N, M", sizes)
 def test_dtw_cuda_equivalence(N: int, M: int):
