@@ -339,9 +339,10 @@ class BeamSearchDecoder(TokenDecoder):
             for j in range(self.beam_size):
                 idx = i * self.beam_size + j
                 prefix = tokens[idx].tolist()
-                for logprob, token in zip(*logprobs[idx].topk(self.beam_size + 1)):
-                    new_logprob = (sum_logprobs[idx] + logprob).item()
-                    sequence = tuple(prefix + [token.item()])
+                values, indices = logprobs[idx].topk(self.beam_size + 1)
+                candidate_scores = (sum_logprobs[idx] + values).tolist()
+                for new_logprob, token in zip(candidate_scores, indices.tolist()):
+                    sequence = tuple(prefix + [token])
                     scores[sequence] = new_logprob
                     sources[sequence] = idx
 
