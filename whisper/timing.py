@@ -79,18 +79,22 @@ def backtrace(trace: np.ndarray):
     return result[::-1, :].T
 
 
-@numba.jit(nopython=True, parallel=True)
+@numba.jit(nopython=True)
 def dtw_cpu(x: np.ndarray):
     N, M = x.shape
-    cost = np.ones((N + 1, M + 1), dtype=np.float32) * np.inf
-    trace = -np.ones((N + 1, M + 1), dtype=np.float32)
+    # Only the preceding row of costs is needed. Backtracking uses just the
+    # direction (0, 1 or 2) at each cell and fills in the boundary itself.
+    previous = np.ones(M + 1, dtype=np.float32) * np.inf
+    current = np.empty_like(previous)
+    trace = np.empty((N + 1, M + 1), dtype=np.int8)
 
-    cost[0, 0] = 0
-    for j in range(1, M + 1):
-        for i in range(1, N + 1):
-            c0 = cost[i - 1, j - 1]
-            c1 = cost[i - 1, j]
-            c2 = cost[i, j - 1]
+    previous[0] = 0
+    for i in range(1, N + 1):
+        current[0] = np.inf
+        for j in range(1, M + 1):
+            c0 = previous[j - 1]
+            c1 = previous[j]
+            c2 = current[j - 1]
 
             if c0 < c1 and c0 < c2:
                 c, t = c0, 0
@@ -99,8 +103,10 @@ def dtw_cpu(x: np.ndarray):
             else:
                 c, t = c2, 2
 
-            cost[i, j] = x[i - 1, j - 1] + c
+            current[j] = x[i - 1, j - 1] + c
             trace[i, j] = t
+
+        previous, current = current, previous
 
     return backtrace(trace)
 
