@@ -376,8 +376,14 @@ def transcribe(
                     )
                     seek += last_timestamp_pos * input_stride
             else:
+                start = time_offset
                 duration = segment_duration
                 timestamps = tokens[timestamp_tokens.nonzero().flatten()]
+                if len(timestamps) > 1:
+                    start_timestamp_pos = (
+                        timestamps[0].item() - tokenizer.timestamp_begin
+                    )
+                    start += start_timestamp_pos * time_precision
                 if (
                     len(timestamps) > 0
                     and timestamps[-1].item() != tokenizer.timestamp_begin
@@ -390,7 +396,7 @@ def transcribe(
 
                 current_segments.append(
                     new_segment(
-                        start=time_offset,
+                        start=start,
                         end=time_offset + duration,
                         tokens=tokens,
                         result=result,
