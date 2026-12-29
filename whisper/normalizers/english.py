@@ -358,7 +358,16 @@ class EnglishNumberNormalizer:
                     yield output(current)
                 elif current == "and":
                     # ignore "and" after hundreds, thousands, etc.
-                    if prev not in self.multipliers:
+                    if (
+                        prev == "hundred"
+                        and isinstance(value, int)
+                        and value % 100 == 0
+                        and re.fullmatch(r"[1-9][0-9]?", next)
+                    ):
+                        # "one hundred and 20" follows the same rule as "one hundred and twenty".
+                        value += int(next)
+                        skip = True
+                    elif prev not in self.multipliers:
                         if value is not None:
                             yield output(value)
                         yield output(current)
