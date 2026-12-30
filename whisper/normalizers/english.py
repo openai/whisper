@@ -506,12 +506,12 @@ class EnglishTextNormalizer:
             r"\bsr\b": "senior ",
             r"\besq\b": "esquire ",
             # prefect tenses, ideally it should be any past participles, but it's harder..
-            r"'d been\b": " had been",
-            r"'s been\b": " has been",
-            r"'d gone\b": " had gone",
-            r"'s gone\b": " has gone",
-            r"'d done\b": " had done",  # "'s done" is ambiguous
-            r"'s got\b": " has got",
+            r"'d\s+been\b": " had been",
+            r"'s\s+been\b": " has been",
+            r"'d\s+gone\b": " had gone",
+            r"'s\s+gone\b": " has gone",
+            r"'d\s+done\b": " had done",  # "'s done" is ambiguous
+            r"'s\s+got\b": " has got",
             # general contractions
             r"n't\b": " not",
             r"'re\b": " are",
