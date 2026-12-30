@@ -245,6 +245,8 @@ class WriteVTT(SubtitlesWriter):
     ):
         print("WEBVTT\n", file=file)
         for start, end, text in self.iterate_result(result, options, **kwargs):
+            # A blank line ends the WebVTT cue, even inside transcript text.
+            text = re.sub(r"[\r\n]+", "\n", text)
             print(f"{start} --> {end}\n{text}\n", file=file, flush=True)
 
 
