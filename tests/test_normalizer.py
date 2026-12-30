@@ -62,6 +62,18 @@ def test_number_normalizer(std):
     assert std("two thousandth") == "2000th"
     assert std("thirty two thousandth") == "32000th"
 
+    assert std("one second") == "one 2nd"
+    assert std("a five second delay") == "a 5 2nd delay"
+    assert std("a 10 second delay") == "a 10 2nd delay"
+    assert std("one point five second delay") == "1.5 2nd delay"
+    assert std("twenty one second clip") == "21 2nd clip"
+    assert std("one third of people") == "one 3rd of people"
+    assert std("one tenth") == "one 10th"
+    assert std("thirty second") == "32nd"
+    assert std("one oh first") == "101st"
+    assert std("one twenty first") == "121st"
+    assert std("one hundred and second") == "102nd"
+
     assert std("minus 500") == "-500"
     assert std("positive twenty thousand") == "+20000"
     assert std("minus one") == "-1"
