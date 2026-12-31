@@ -171,9 +171,14 @@ class PyTorchInference(Inference):
 
     def rearrange_kv_cache(self, source_indices):
         if source_indices != list(range(len(source_indices))):
+            # All self-attention layers select the same parent beams.
+            indices = torch.tensor(
+                source_indices, dtype=torch.long, device=self.model.device
+            )
             for module in self.kv_modules:
-                # update the key/value cache to contain the selected sequences
-                self.kv_cache[module] = self.kv_cache[module][source_indices].detach()
+                self.kv_cache[module] = (
+                    self.kv_cache[module].index_select(0, indices).detach()
+                )
 
 
 class SequenceRanker:
