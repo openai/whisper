@@ -1,9 +1,12 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 import scipy.ndimage
 import torch
 
-from whisper.timing import dtw_cpu, dtw_cuda, median_filter
+from whisper.model import ModelDimensions, Whisper
+from whisper.timing import dtw_cpu, dtw_cuda, find_alignment, median_filter
 
 sizes = [
     (10, 20),
@@ -94,3 +97,28 @@ def test_median_filter_equivalence(shape):
         filtered_gpu = median_filter(x.cuda(), filter_width).cpu()
 
         assert np.allclose(filtered_cpu, filtered_gpu)
+
+
+def test_alignment_uses_only_selected_layers(monkeypatch):
+    model = Whisper(ModelDimensions(4, 16, 8, 2, 1, 20, 12, 8, 2, 3)).eval()
+    model.decoder.positional_embedding.data.zero_()
+    model.alignment_heads = torch.tensor(
+        [[True, False], [False, False], [True, True]]
+    ).to_sparse()
+    tokenizer = SimpleNamespace(
+        sot_sequence=[1],
+        no_timestamps=2,
+        eot=19,
+        split_to_word_tokens=lambda tokens: (["a", "b", ""], [[3], [4], [19]]),
+    )
+
+    def unexpected_hook(*args, **kwargs):
+        pytest.fail("cross-attention layer 1 contributes no alignment heads")
+
+    monkeypatch.setattr(
+        model.decoder.blocks[1].cross_attn, "register_forward_hook", unexpected_hook
+    )
+    words = find_alignment(model, tokenizer, [3, 4], torch.randn(4, 32), 24)
+    assert [word.tokens for word in words] == [[3], [4]]
+    assert all(0 <= word.start <= word.end < 12 / 50 for word in words)
+    assert all(0.0 <= word.probability <= 1.0 for word in words)
