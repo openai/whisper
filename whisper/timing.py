@@ -182,13 +182,21 @@ def find_alignment(
         ]
     ).to(model.device)
 
-    # install hooks on the cross attention layers to retrieve the attention weights
-    QKs = [None] * model.dims.n_text_layer
+    # Copy just the selected heads so a view cannot keep a full layer alive.
+    heads = {}
+    for layer, head in model.alignment_heads.indices().T.tolist():
+        heads.setdefault(layer, []).append(head)
+
+    QKs = {}
+
+    def collect(layer, output):
+        QKs[layer] = output[-1][0, heads[layer], :, : num_frames // 2]
+
     hooks = [
-        block.cross_attn.register_forward_hook(
-            lambda _, ins, outs, index=i: QKs.__setitem__(index, outs[-1][0])
+        model.decoder.blocks[i].cross_attn.register_forward_hook(
+            lambda _, ins, outs, index=i: collect(index, outs)
         )
-        for i, block in enumerate(model.decoder.blocks)
+        for i in heads
     ]
 
     from .model import disable_sdpa
@@ -204,8 +212,8 @@ def find_alignment(
         hook.remove()
 
     # heads * tokens * frames
-    weights = torch.stack([QKs[_l][_h] for _l, _h in model.alignment_heads.indices().T])
-    weights = weights[:, :, : num_frames // 2]
+    weights = torch.cat([QKs[i] for i in heads])
+    del QKs
     weights = (weights * qk_scale).softmax(dim=-1)
     std, mean = torch.std_mean(weights, dim=-2, keepdim=True, unbiased=False)
     weights = (weights - mean) / std
