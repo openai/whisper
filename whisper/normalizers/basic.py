@@ -65,7 +65,9 @@ class BasicTextNormalizer:
         self.split_letters = split_letters
 
     def __call__(self, s: str):
-        s = s.lower()
+        # "İ".lower() is "i" + U+0307, and remove_symbols would replace the
+        # combining dot with a space, splitting "İstanbul" into "i stanbul"
+        s = s.lower().replace("i\u0307", "i")
         s = re.sub(r"[<\[][^>\]]*[>\]]", "", s)  # remove words between brackets
         s = re.sub(r"\(([^)]+?)\)", "", s)  # remove words between parenthesis
         s = self.clean(s).lower()

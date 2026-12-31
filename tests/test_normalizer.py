@@ -1,6 +1,6 @@
 import pytest
 
-from whisper.normalizers import EnglishTextNormalizer
+from whisper.normalizers import BasicTextNormalizer, EnglishTextNormalizer
 from whisper.normalizers.english import (
     EnglishNumberNormalizer,
     EnglishSpellingNormalizer,
@@ -102,3 +102,12 @@ def test_text_normalizer():
         std("Mr. Park visited Assoc. Prof. Kim Jr.")
         == "mister park visited associate professor kim junior"
     )
+
+
+@pytest.mark.parametrize("remove_diacritics", [False, True])
+def test_basic_normalizer_keeps_dotted_capital_i_in_word(remove_diacritics):
+    std = BasicTextNormalizer(remove_diacritics=remove_diacritics)
+
+    assert std("İstanbul") == std("istanbul") == "istanbul"
+    assert std("TİCARET") == "ticaret"
+    assert std("I\u0307zmir") == "izmir"  # decomposed İ
