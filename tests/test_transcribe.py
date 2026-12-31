@@ -11,9 +11,10 @@ from whisper.transcribe import cli
 
 
 @pytest.mark.parametrize("increment", ["0", "-0.2", "nan", "inf", "-inf"])
-def test_cli_rejects_invalid_fallback_increment(monkeypatch, capsys, increment):
+@pytest.mark.parametrize("start", [[], ["--temperature", "1.2"]])
+def test_cli_rejects_invalid_fallback_increment(monkeypatch, capsys, increment, start):
     option = f"--temperature_increment_on_fallback={increment}"
-    monkeypatch.setattr(sys, "argv", ["whisper", "audio.wav", option])
+    monkeypatch.setattr(sys, "argv", ["whisper", "audio.wav", *start, option])
 
     with patch(
         "whisper.load_model", side_effect=AssertionError("unexpected model load")
