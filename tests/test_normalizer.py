@@ -82,6 +82,24 @@ def test_number_normalizer(std):
     assert std("ones") == "ones"
 
 
+@pytest.mark.parametrize("std", [EnglishNumberNormalizer(), EnglishTextNormalizer()])
+def test_fractional_multiplier_without_leading_zero(std):
+    assert std("$.75 million") == "$750000"
+    assert std(".5 million") == "500000"
+    assert std("£.25 billion") == "£250000000"
+    assert std("3.14 million") == "3140000"
+    assert std("192.168.1.1") == "192.168.1.1"
+
+
+def test_phone_area_code():
+    std = EnglishTextNormalizer()
+    assert std("(714) 555-6789") == std("714-555-6789")
+    assert std("call (212)555-6789") == "call 212 555 6789"
+    assert std("call (714) 555-6789") != std("call (212) 555-6789")
+    assert std("call (noise) now") == "call now"
+    assert std("section (123) follows") == "section follows"
+
+
 def test_spelling_normalizer():
     std = EnglishSpellingNormalizer()
 
