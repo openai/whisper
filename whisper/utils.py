@@ -197,7 +197,9 @@ class SubtitlesWriter(ResultWriter):
             for subtitle in iterate_subtitles():
                 subtitle_start = self.format_timestamp(subtitle[0]["start"])
                 subtitle_end = self.format_timestamp(subtitle[-1]["end"])
-                subtitle_text = "".join([word["word"] for word in subtitle])
+                subtitle_text = "".join([word["word"] for word in subtitle]).replace(
+                    "-->", "->"
+                )
                 if highlight_words:
                     last = subtitle_start
                     all_words = [timing["word"] for timing in subtitle]
@@ -216,7 +218,7 @@ class SubtitlesWriter(ResultWriter):
                                 )
                                 for j, word in enumerate(all_words)
                             ]
-                        )
+                        ).replace("-->", "->")
                         last = end
                 else:
                     yield subtitle_start, subtitle_end, subtitle_text
