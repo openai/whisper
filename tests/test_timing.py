@@ -121,3 +121,19 @@ def test_merge_punctuations_preserves_timing():
     assert merged[0].tokens == [1, 2, 3, 4]
     assert (merged[0].start, merged[0].end) == (0.0, 1.0)
     assert merged[0].probability == pytest.approx((0.5 + 0.9 * 2 + 0.1) / 4)
+
+
+def test_merge_punctuations_prepended_mark_not_also_appended():
+    alignment = [
+        WordTiming(" A", [317], 0.0, 0.4, 0.9),
+        WordTiming(" -", [532], 0.4, 0.6, 0.6),
+        WordTiming(" B", [347], 0.6, 1.0, 0.8),
+    ]
+    merge_punctuations(alignment, prepended="-", appended=",")
+    merged = [timing for timing in alignment if timing.word]
+    # The mark belongs to " B" only; " A" must not absorb its end time.
+    assert [(t.word, t.start, t.end) for t in merged] == [
+        (" A", 0.0, 0.4),
+        (" - B", 0.4, 1.0),
+    ]
+    assert merged[1].probability == pytest.approx(0.7)

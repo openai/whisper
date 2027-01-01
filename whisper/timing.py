@@ -271,6 +271,11 @@ def merge_punctuations(alignment: List[WordTiming], prepended: str, appended: st
     while j < len(alignment):
         previous = alignment[i]
         following = alignment[j]
+        if not following.word:
+            # Already consumed by the prepend pass; its timing was merged
+            # into the following word, so it must not also extend this one.
+            j += 1
+            continue
         if not previous.word.endswith(" ") and following.word in appended:
             # append it to the previous word
             previous.word = previous.word + following.word
