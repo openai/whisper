@@ -3,7 +3,13 @@ import pytest
 import scipy.ndimage
 import torch
 
-from whisper.timing import dtw_cpu, dtw_cuda, median_filter
+from whisper.timing import (
+    WordTiming,
+    dtw_cpu,
+    dtw_cuda,
+    median_filter,
+    merge_punctuations,
+)
 
 sizes = [
     (10, 20),
@@ -94,3 +100,40 @@ def test_median_filter_equivalence(shape):
         filtered_gpu = median_filter(x.cuda(), filter_width).cpu()
 
         assert np.allclose(filtered_cpu, filtered_gpu)
+
+
+def test_merge_punctuations_preserves_timing():
+    alignment = [
+        WordTiming(" (", [1], 0.0, 0.2, 0.5),
+        WordTiming("hello", [2, 3], 0.2, 0.8, 0.9),
+        WordTiming(",", [4], 0.8, 1.0, 0.1),
+        WordTiming(" world", [5], 1.0, 1.5, 0.8),
+    ]
+    merge_punctuations(
+        alignment,
+        prepended="\"'“¿([{-",
+        appended="\"'.。,，!！?？:：”)]}、",
+    )
+    merged = [timing for timing in alignment if timing.word]
+    assert [timing.word for timing in merged] == [" (hello,", " world"]
+    # The merged word spans the punctuation tokens too, and its probability
+    # is the token-weighted mean, matching find_alignment.
+    assert merged[0].tokens == [1, 2, 3, 4]
+    assert (merged[0].start, merged[0].end) == (0.0, 1.0)
+    assert merged[0].probability == pytest.approx((0.5 + 0.9 * 2 + 0.1) / 4)
+
+
+def test_merge_punctuations_prepended_mark_not_also_appended():
+    alignment = [
+        WordTiming(" A", [317], 0.0, 0.4, 0.9),
+        WordTiming(" -", [532], 0.4, 0.6, 0.6),
+        WordTiming(" B", [347], 0.6, 1.0, 0.8),
+    ]
+    merge_punctuations(alignment, prepended="-", appended=",")
+    merged = [timing for timing in alignment if timing.word]
+    # The mark belongs to " B" only; " A" must not absorb its end time.
+    assert [(t.word, t.start, t.end) for t in merged] == [
+        (" A", 0.0, 0.4),
+        (" - B", 0.4, 1.0),
+    ]
+    assert merged[1].probability == pytest.approx(0.7)

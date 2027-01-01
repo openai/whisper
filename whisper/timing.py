@@ -252,6 +252,12 @@ def merge_punctuations(alignment: List[WordTiming], prepended: str, appended: st
         if previous.word.startswith(" ") and previous.word.strip() in prepended:
             # prepend it to the following word
             following.word = previous.word + following.word
+            following.start = min(previous.start, following.start)
+            following.end = max(previous.end, following.end)
+            following.probability = (
+                previous.probability * len(previous.tokens)
+                + following.probability * len(following.tokens)
+            ) / (len(previous.tokens) + len(following.tokens))
             following.tokens = previous.tokens + following.tokens
             previous.word = ""
             previous.tokens = []
@@ -265,9 +271,20 @@ def merge_punctuations(alignment: List[WordTiming], prepended: str, appended: st
     while j < len(alignment):
         previous = alignment[i]
         following = alignment[j]
+        if not following.word:
+            # Already consumed by the prepend pass; its timing was merged
+            # into the following word, so it must not also extend this one.
+            j += 1
+            continue
         if not previous.word.endswith(" ") and following.word in appended:
             # append it to the previous word
             previous.word = previous.word + following.word
+            previous.start = min(previous.start, following.start)
+            previous.end = max(previous.end, following.end)
+            previous.probability = (
+                previous.probability * len(previous.tokens)
+                + following.probability * len(following.tokens)
+            ) / (len(previous.tokens) + len(following.tokens))
             previous.tokens = previous.tokens + following.tokens
             following.word = ""
             following.tokens = []
