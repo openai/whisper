@@ -193,6 +193,12 @@ class EnglishNumberNormalizer:
             next_is_numeric = next is not None and re.match(r"^\d+(\.\d+)?$", next)
             has_prefix = current[0] in self.prefixes
             current_without_prefix = current[1:] if has_prefix else current
+            # A multiplier can follow a fractional amount without a leading zero.
+            if (
+                next in self.multipliers
+                or next in self.multipliers_suffixed
+            ) and current_without_prefix.startswith("."):
+                current_without_prefix = "0" + current_without_prefix
             if re.match(r"^\d+(\.\d+)?$", current_without_prefix):
                 # arabic numbers (potentially with signs and fractions)
                 f = to_fraction(current_without_prefix)
@@ -529,6 +535,8 @@ class EnglishTextNormalizer:
         s = s.lower()
 
         s = re.sub(r"[<\[][^>\]]*[>\]]", "", s)  # remove words between brackets
+        # A parenthesized area code is part of the phone number, not an annotation.
+        s = re.sub(r"\((\d{3})\)(?=\s*\d{3}[-. ]?\d{4}\b)", r" \1 ", s)
         s = re.sub(r"\(([^)]+?)\)", "", s)  # remove words between parenthesis
         s = re.sub(self.ignore_patterns, "", s)
         s = re.sub(r"\s+'", "'", s)  # when there's a space before an apostrophe
