@@ -197,26 +197,20 @@ class SubtitlesWriter(ResultWriter):
             for subtitle in iterate_subtitles():
                 subtitle_start = self.format_timestamp(subtitle[0]["start"])
                 subtitle_end = self.format_timestamp(subtitle[-1]["end"])
-                subtitle_text = "".join([word["word"] for word in subtitle])
+                all_words = [word["word"] for word in subtitle]
+                subtitle_text = "".join(all_words)
                 if highlight_words:
                     last = subtitle_start
-                    all_words = [timing["word"] for timing in subtitle]
                     for i, this_word in enumerate(subtitle):
                         start = self.format_timestamp(this_word["start"])
                         end = self.format_timestamp(this_word["end"])
                         if last != start:
                             yield last, start, subtitle_text
 
-                        yield start, end, "".join(
-                            [
-                                (
-                                    re.sub(r"^(\s*)(.*)$", r"\1<u>\2</u>", word)
-                                    if j == i
-                                    else word
-                                )
-                                for j, word in enumerate(all_words)
-                            ]
-                        )
+                        word = all_words[i]
+                        all_words[i] = re.sub(r"^(\s*)(.*)$", r"\1<u>\2</u>", word)
+                        yield start, end, "".join(all_words)
+                        all_words[i] = word
                         last = end
                 else:
                     yield subtitle_start, subtitle_end, subtitle_text
