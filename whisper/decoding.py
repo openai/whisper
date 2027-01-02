@@ -283,10 +283,11 @@ class GreedyDecoder(TokenDecoder):
             next_tokens = Categorical(logits=logits / self.temperature).sample()
 
         logprobs = F.log_softmax(logits.float(), dim=-1)
-        current_logprobs = logprobs[torch.arange(logprobs.shape[0]), next_tokens]
-        sum_logprobs += current_logprobs * (tokens[:, -1] != self.eot)
+        current_logprobs = logprobs.gather(1, next_tokens[:, None]).squeeze(1)
+        finished = tokens[:, -1] == self.eot
+        sum_logprobs += current_logprobs.masked_fill_(finished, 0)
 
-        next_tokens[tokens[:, -1] == self.eot] = self.eot
+        next_tokens.masked_fill_(finished, self.eot)
         tokens = torch.cat([tokens, next_tokens[:, None]], dim=-1)
 
         completed = (tokens[:, -1] == self.eot).all()
